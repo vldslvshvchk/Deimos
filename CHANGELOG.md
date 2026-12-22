@@ -3,6 +3,13 @@
 Все заметные изменения в **Deimos** фиксируются в этом файле.
 Проект придерживается [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [1.3.0] - 2026-12-22
+
+### Added
+- **Полноценный `TCP + UDP` прямо при установке:** в мастере первого запуска (`SetupWizard`) и `/api/auth/setup` добавлен режим `BOTH` (`TCP + UDP`, выбран по умолчанию).
+- **Шаблоны `trafficPattern` в один клик** в форме пресетов (`PresetsView`): `TCP Fragment`, `UDP Nonce` (`applyToAllUDPPacket: true` + `padding`), `TCP + UDP` (гибрид) и `Очистить`.
+- Добавлены UDP-порты в `docker-compose.dev.yml`, подсказки файрвола в `deploy.sh`, таблицу портов в `README.md` и раздел про UDP в `docs/CLIENTS.md`.
+
 ## [1.2.0] - 2026-12-22
 
 ### Added

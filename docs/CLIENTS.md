@@ -27,7 +27,14 @@ mieru start
 
 ## 3. Mihomo / Clash Meta
 
-Скопируйте YAML-блок из вкладки **Mihomo / Clash** в секцию `proxies:` вашего профиля (Clash Verge, FlClash, Clash Nyanpasu, OpenClash). Если у пресета несколько привязок портов (`portBindings`), Deimos автоматически создаст отдельный узел на каждую привязку.
+Скопируйте YAML-блок из вкладки **Mihomo / Clash** в секцию `proxies:` вашего профиля (Clash Verge, FlClash, Clash Nyanpasu, OpenClash). Если у пресета несколько привязок портов (`portBindings`, например и `TCP`, и `UDP`), Deimos автоматически создаст отдельный узел на каждую привязку.
+
+## Использование UDP
+
+В Mieru транспорт **UDP** отлично работает в одном пресете вместе с **TCP** (или в отдельном UDP-пресете):
+- в мастере первого запуска можно сразу выбрать **`TCP + UDP`**;
+- на сервере не забудьте открыть выбранный UDP-диапазон в файрволе (например, `ufw allow 2012:2022/udp`);
+- в настройках пресета есть готовые шаблоны `trafficPattern` (**`UDP Nonce`** и **`TCP + UDP`**) с `applyToAllUDPPacket: true` и `padding`, которые автоматически попадают и в серверный конфиг `mita`, и в клиентский JSON для `mieru` CLI.
 
 ## 4. Однострочная установка на Linux / OpenWrt / Keenetic
 

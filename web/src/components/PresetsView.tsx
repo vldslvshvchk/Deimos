@@ -510,14 +510,112 @@ function PresetFormModal({
         </div>
 
         <div>
-          <label className="label">{t.trafficPatternJson}</label>
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <label className="label mb-0">{t.trafficPatternJson}</label>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setTrafficPatternText(
+                    JSON.stringify(
+                      {
+                        tcpFragment: {
+                          enable: true,
+                          maxSleepMs: 10,
+                          target: 'TCP_FRAGMENT_TARGET_FIRST_WRITE',
+                          minLen: 8,
+                          maxLen: 16,
+                          maxFragments: 2,
+                        },
+                      },
+                      null,
+                      2,
+                    ),
+                  )
+                }
+                className="rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-slate-300 hover:border-slate-500"
+              >
+                {t.tpTcpFrag}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setTrafficPatternText(
+                    JSON.stringify(
+                      {
+                        nonce: {
+                          type: 'NONCE_TYPE_PRINTABLE',
+                          applyToAllUDPPacket: true,
+                          minLen: 6,
+                          maxLen: 8,
+                        },
+                        padding: {
+                          maxMiddlePaddingLen: 64,
+                          maxEndPaddingLen: 128,
+                        },
+                      },
+                      null,
+                      2,
+                    ),
+                  )
+                }
+                className="rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-sky-300 hover:border-sky-500/60"
+              >
+                {t.tpUdpNonce}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setTrafficPatternText(
+                    JSON.stringify(
+                      {
+                        tcpFragment: {
+                          enable: true,
+                          maxSleepMs: 10,
+                          target: 'TCP_FRAGMENT_TARGET_FIRST_WRITE',
+                          minLen: 8,
+                          maxLen: 16,
+                          maxFragments: 2,
+                        },
+                        nonce: {
+                          type: 'NONCE_TYPE_PRINTABLE',
+                          applyToAllUDPPacket: true,
+                          minLen: 6,
+                          maxLen: 8,
+                        },
+                        padding: {
+                          maxMiddlePaddingLen: 64,
+                          maxEndPaddingLen: 128,
+                        },
+                      },
+                      null,
+                      2,
+                    ),
+                  )
+                }
+                className="rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-indigo-300 hover:border-indigo-500/60"
+              >
+                {t.tpHybrid}
+              </button>
+              {trafficPatternText && (
+                <button
+                  type="button"
+                  onClick={() => setTrafficPatternText('')}
+                  className="rounded border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-300 hover:bg-red-500/20"
+                >
+                  {t.tpClear}
+                </button>
+              )}
+            </div>
+          </div>
           <textarea
-            rows={4}
+            rows={5}
             className="input font-mono text-xs"
             value={trafficPatternText}
             onChange={(e) => setTrafficPatternText(e.target.value)}
-            placeholder='{"tcpFragment": {"enable": true, "maxSleepMs": 10}}'
+            placeholder='{"nonce": {"type": "NONCE_TYPE_PRINTABLE", "applyToAllUDPPacket": true}}'
           />
+          <p className="mt-1 text-[11px] text-slate-500">{t.tpHint}</p>
         </div>
 
         <div className="flex flex-wrap gap-5 pt-1 text-sm text-slate-300">

@@ -44,7 +44,7 @@ const setupSchema = z.object({
   panelTitle: z.string().trim().min(1).max(64).optional(),
   defaultLang: z.enum(['ru', 'en']).optional(),
   portRange: z.string().trim().optional(),
-  protocol: z.enum(['TCP', 'UDP']).optional(),
+  protocol: z.enum(['TCP', 'UDP', 'BOTH']).optional(),
   tlsMode: z.enum(['off', 'self-signed', 'custom', 'custom-path']).optional(),
   certPem: z.string().optional(),
   keyPem: z.string().optional(),
@@ -176,12 +176,16 @@ authRouter.post('/setup', async (req, res) => {
   }
 
   if (portRange && /^(\d{1,5})(-\d{1,5})?$/.test(portRange)) {
-    const binding = portRange.includes('-')
-      ? { portRange, protocol: protocol || 'TCP' }
-      : { port: Number(portRange), protocol: protocol || 'TCP' };
+    const isRange = portRange.includes('-');
+    const makeBinding = (proto: 'TCP' | 'UDP') =>
+      isRange ? { portRange, protocol: proto } : { port: Number(portRange), protocol: proto };
+    const bindings =
+      protocol === 'BOTH'
+        ? [makeBinding('TCP'), makeBinding('UDP')]
+        : [makeBinding(protocol || 'TCP')];
     getDb()
       .prepare('UPDATE presets SET port_bindings_json = ?, updated_at = ? WHERE is_default = 1')
-      .run(JSON.stringify([binding]), now);
+      .run(JSON.stringify(bindings), now);
     await mitaManager.reconcile();
   }
 

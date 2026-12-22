@@ -136,7 +136,10 @@ function seedDefaults(database: Database.Database): void {
   const presetCount = database.prepare('SELECT COUNT(*) as c FROM presets').get() as { c: number };
   if (presetCount.c === 0) {
     const now = new Date().toISOString();
-    const defaultBindings: PortBinding[] = [{ portRange: '2012-2022', protocol: 'TCP' }];
+    const defaultBindings: PortBinding[] = [
+      { portRange: '2012-2022', protocol: 'TCP' },
+      { portRange: '2012-2022', protocol: 'UDP' },
+    ];
     database
       .prepare(
         `INSERT INTO presets (
@@ -146,8 +149,8 @@ function seedDefaults(database: Database.Database): void {
           created_at, updated_at
         ) VALUES (?, ?, 1, 1, ?, 1400, 'MULTIPLEXING_MIDDLE', 'HANDSHAKE_STANDARD', 'PREFER_IPv4', 'INFO', NULL, 1080, 8080, 8964, ?, ?)`,
       )
-      .run('default', 'Основной TCP-пресет (порты 2012–2022)', JSON.stringify(defaultBindings), now, now);
-    log.info('Seeded default Mieru preset (TCP 2012-2022)');
+      .run('default', 'Основной TCP + UDP пресет (порты 2012–2022)', JSON.stringify(defaultBindings), now, now);
+    log.info('Seeded default Mieru preset (TCP+UDP 2012-2022)');
   }
 }
 

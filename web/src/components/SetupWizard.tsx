@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Lock, ShieldCheck } from 'lucide-react';
 import { api } from '../api';
 import type { Dict } from '../i18n';
-import type { Lang, TlsMode, TransportProtocol } from '../types';
+import type { Lang, TlsMode } from '../types';
+
+type SetupProtocol = 'TCP' | 'UDP' | 'BOTH';
 
 interface SetupWizardProps {
   t: Dict;
@@ -18,7 +20,7 @@ export function SetupWizard({ t, lang, onChangeLang, defaultHost = '', onDone }:
   const [password, setPassword] = useState('');
   const [publicHost, setPublicHost] = useState(defaultHost);
   const [portRange, setPortRange] = useState('2012-2022');
-  const [protocol, setProtocol] = useState<TransportProtocol>('TCP');
+  const [protocol, setProtocol] = useState<SetupProtocol>('BOTH');
 
   const [tlsMode, setTlsMode] = useState<TlsMode>('off');
   const [certPem, setCertPem] = useState('');
@@ -146,8 +148,9 @@ export function SetupWizard({ t, lang, onChangeLang, defaultHost = '', onDone }:
                   <select
                     className="input"
                     value={protocol}
-                    onChange={(e) => setProtocol(e.target.value as TransportProtocol)}
+                    onChange={(e) => setProtocol(e.target.value as SetupProtocol)}
                   >
+                    <option value="BOTH">TCP + UDP</option>
                     <option value="TCP">TCP</option>
                     <option value="UDP">UDP</option>
                   </select>
