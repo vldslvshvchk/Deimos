@@ -182,13 +182,36 @@ export interface LogEntry {
   message: string;
 }
 
+export type TlsMode = 'off' | 'self-signed' | 'custom' | 'custom-path';
+
+export interface TlsCertInfo {
+  enabled: boolean;
+  mode: TlsMode;
+  subject: string;
+  issuer: string;
+  validFrom: string;
+  validTo: string;
+  daysRemaining: number;
+  subjectAltName: string;
+  fingerprint256: string;
+  expired: boolean;
+  expiringSoon: boolean;
+  certPath: string | null;
+  keyPath: string | null;
+}
+
 export interface SettingsData {
   publicHost: string;
   panelTitle: string;
   defaultLang: Lang;
   metricsToken: string;
   tlsEnabled: boolean;
-  tlsMode: 'off' | 'self-signed' | 'custom';
+  tlsMode: TlsMode;
+  tlsCertPath: string;
+  tlsKeyPath: string;
+  defaultClientExpiryDays: number;
+  defaultClientQuotas: UserQuota[];
+  tlsInfo?: TlsCertInfo;
   mitaVersion: string | null;
   nodeVersion: string;
   uptimeSec: number;

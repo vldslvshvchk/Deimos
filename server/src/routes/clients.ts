@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { generateClientPassword, generateClientUsername, randomShortToken } from '../crypto.js';
-import { getClientById, getDb, getDefaultPreset, getPresetById, listClients } from '../db/index.js';
+import { getClientById, getDb, getDefaultPreset, getPresetById, getSettings, listClients } from '../db/index.js';
 import {
   buildClientJsonConfig,
   buildMierusLink,
@@ -72,8 +72,18 @@ clientsRouter.post('/', async (req, res) => {
   }
 
   const now = new Date().toISOString();
+  const settings = getSettings();
   const username = parsed.data.username || generateClientUsername();
   const password = parsed.data.password || generateClientPassword();
+
+  // Apply global client defaults (Phobos userconfig parity) when omitted
+  const defaultExpiry =
+    settings.defaultClientExpiryDays > 0
+      ? new Date(Date.now() + settings.defaultClientExpiryDays * 86_400_000).toISOString()
+      : null;
+  const expiresAt = parsed.data.expiresAt !== undefined ? parsed.data.expiresAt : defaultExpiry;
+  const quotas =
+    parsed.data.quotas !== undefined ? parsed.data.quotas : settings.defaultClientQuotas;
 
   try {
     const info = getDb()
@@ -88,8 +98,8 @@ clientsRouter.post('/', async (req, res) => {
         password,
         preset.id,
         parsed.data.enabled === false ? 0 : 1,
-        parsed.data.expiresAt ?? null,
-        JSON.stringify(parsed.data.quotas ?? []),
+        expiresAt,
+        JSON.stringify(quotas),
         parsed.data.notes ?? '',
         now,
         now,

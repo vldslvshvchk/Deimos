@@ -114,7 +114,11 @@ export interface AppSettings {
   defaultLang: 'ru' | 'en';
   metricsToken: string;
   tlsEnabled: boolean;
-  tlsMode: 'off' | 'self-signed' | 'custom';
+  tlsMode: 'off' | 'self-signed' | 'custom' | 'custom-path';
+  tlsCertPath: string;
+  tlsKeyPath: string;
+  defaultClientExpiryDays: number;
+  defaultClientQuotas: UserQuota[];
 }
 
 export interface InstallTokenRecord {

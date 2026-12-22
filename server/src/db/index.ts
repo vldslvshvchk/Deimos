@@ -156,15 +156,30 @@ function seedDefaults(database: Database.Database): void {
 export function getSettings(): AppSettings {
   const rows = getDb().prepare('SELECT key, value FROM settings').all() as Array<{ key: string; value: string }>;
   const map = new Map(rows.map((r) => [r.key, r.value]));
+  const rawMode = map.get('tlsMode') ?? 'off';
+  const tlsMode = (['off', 'self-signed', 'custom', 'custom-path'].includes(rawMode)
+    ? rawMode
+    : 'off') as AppSettings['tlsMode'];
+
+  let defaultClientQuotas: UserQuota[] = [];
+  try {
+    const parsed = JSON.parse(map.get('defaultClientQuotas') ?? '[]');
+    if (Array.isArray(parsed)) defaultClientQuotas = parsed as UserQuota[];
+  } catch {
+    defaultClientQuotas = [];
+  }
+
   return {
     publicHost: map.get('publicHost') ?? '',
     panelTitle: map.get('panelTitle') ?? 'Deimos',
     defaultLang: (map.get('defaultLang') === 'en' ? 'en' : 'ru') as 'ru' | 'en',
     metricsToken: map.get('metricsToken') ?? '',
     tlsEnabled: map.get('tlsEnabled') === 'true',
-    tlsMode: (['off', 'self-signed', 'custom'].includes(map.get('tlsMode') ?? '')
-      ? map.get('tlsMode')
-      : 'off') as AppSettings['tlsMode'],
+    tlsMode,
+    tlsCertPath: map.get('tlsCertPath') ?? '',
+    tlsKeyPath: map.get('tlsKeyPath') ?? '',
+    defaultClientExpiryDays: Math.max(0, Number(map.get('defaultClientExpiryDays') ?? '0') || 0),
+    defaultClientQuotas,
   };
 }
 
@@ -175,7 +190,11 @@ export function updateSettings(patch: Partial<AppSettings>): AppSettings {
   const tx = getDb().transaction(() => {
     for (const [k, v] of Object.entries(patch)) {
       if (v === undefined) continue;
-      stmt.run(k, String(v));
+      if (k === 'defaultClientQuotas') {
+        stmt.run(k, JSON.stringify(v));
+      } else {
+        stmt.run(k, String(v));
+      }
     }
   });
   tx();

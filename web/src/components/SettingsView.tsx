@@ -1,8 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Download, RefreshCw, ShieldCheck, Upload } from 'lucide-react';
+import { Download, Lock, RefreshCw, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { api } from '../api';
 import type { Dict } from '../i18n';
-import type { AuthStatus, Lang, SettingsData } from '../types';
+import type { AuthStatus, Lang, SettingsData, TlsCertInfo, TlsMode, UserQuota } from '../types';
 import { QrCode } from './QrCode';
 
 export function SettingsView({
@@ -19,8 +19,11 @@ export function SettingsView({
   onAuthRefresh: () => void;
 }) {
   const [settings, setSettings] = useState<SettingsData | null>(null);
+  const [tlsInfo, setTlsInfo] = useState<TlsCertInfo | null>(null);
   const [publicHost, setPublicHost] = useState('');
   const [panelTitle, setPanelTitle] = useState('Deimos');
+  const [defaultExpiryDays, setDefaultExpiryDays] = useState(0);
+  const [defaultQuotas, setDefaultQuotas] = useState<UserQuota[]>([]);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -34,17 +37,24 @@ export function SettingsView({
   const [disablePass, setDisablePass] = useState('');
 
   // TLS
-  const [tlsMode, setTlsMode] = useState<'off' | 'self-signed' | 'custom'>('off');
+  const [tlsMode, setTlsMode] = useState<TlsMode>('off');
   const [certPem, setCertPem] = useState('');
   const [keyPem, setKeyPem] = useState('');
+  const [certPath, setCertPath] = useState('');
+  const [keyPath, setKeyPath] = useState('');
 
   async function load() {
     try {
       const s = await api<SettingsData>('/api/settings');
       setSettings(s);
+      setTlsInfo(s.tlsInfo ?? null);
       setPublicHost(s.publicHost);
       setPanelTitle(s.panelTitle);
+      setDefaultExpiryDays(s.defaultClientExpiryDays ?? 0);
+      setDefaultQuotas(s.defaultClientQuotas ?? []);
       setTlsMode(s.tlsMode);
+      setCertPath(s.tlsCertPath ?? '');
+      setKeyPath(s.tlsKeyPath ?? '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error');
     }
@@ -62,6 +72,25 @@ export function SettingsView({
       await api('/api/settings', {
         method: 'PATCH',
         body: JSON.stringify({ publicHost, panelTitle, defaultLang: lang }),
+      });
+      setMsg(t.save + ' OK');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error');
+    }
+  }
+
+  async function saveClientDefaults(e: FormEvent) {
+    e.preventDefault();
+    setError('');
+    setMsg('');
+    try {
+      await api('/api/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          defaultClientExpiryDays: Math.max(0, Number(defaultExpiryDays) || 0),
+          defaultClientQuotas: defaultQuotas.filter((q) => q.limit.trim() && q.interval.trim()),
+        }),
       });
       setMsg(t.save + ' OK');
       await load();
@@ -140,12 +169,25 @@ export function SettingsView({
       const payload =
         tlsMode === 'custom'
           ? { mode: 'custom', certPem, keyPem }
-          : tlsMode === 'self-signed'
-            ? { mode: 'self-signed', commonName: publicHost || 'deimos.local' }
-            : { mode: 'off' };
-      await api('/api/settings/tls', { method: 'POST', body: JSON.stringify(payload) });
-      setMsg(t.tlsHint);
+          : tlsMode === 'custom-path'
+            ? { mode: 'custom-path', certPath, keyPath }
+            : tlsMode === 'self-signed'
+              ? { mode: 'self-signed', commonName: publicHost || 'deimos.local' }
+              : { mode: 'off' };
+      const res = await api<{ ok: boolean; hotReloaded: boolean; tlsInfo: TlsCertInfo }>('/api/settings/tls', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setTlsInfo(res.tlsInfo);
+      setCertPem('');
+      setKeyPem('');
+      setMsg('TLS updated (hot-reloaded)');
       await load();
+      if (tlsMode !== 'off' && window.location.protocol === 'http:') {
+        window.location.href = window.location.href.replace(/^http:/, 'https:');
+      } else if (tlsMode === 'off' && window.location.protocol === 'https:') {
+        window.location.href = window.location.href.replace(/^https:/, 'http:');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error');
     }
@@ -341,16 +383,69 @@ export function SettingsView({
         </div>
 
         <form onSubmit={saveTls} className="card space-y-4">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">{t.tlsTitle}</h3>
+          <div className="flex items-center gap-2">
+            <Lock className="h-4 w-4 text-accent" />
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+              {t.tlsTitle}
+            </h3>
+            <span
+              className={`ml-auto rounded-full px-2 py-0.5 text-xs ${
+                tlsInfo?.enabled
+                  ? tlsInfo.expired
+                    ? 'bg-red-500/15 text-red-300'
+                    : tlsInfo.expiringSoon
+                      ? 'bg-amber-500/15 text-amber-300'
+                      : 'bg-emerald-500/15 text-emerald-300'
+                  : 'bg-slate-700/50 text-slate-400'
+              }`}
+            >
+              {tlsInfo?.enabled
+                ? tlsInfo.expired
+                  ? t.tlsExpired
+                  : tlsInfo.expiringSoon
+                    ? t.tlsExpiringSoon
+                    : `HTTPS · ${tlsInfo.mode}`
+                : 'HTTP'}
+            </span>
+          </div>
+
+          {tlsInfo?.enabled && tlsInfo.validTo && (
+            <div className="space-y-1 rounded-xl border border-line bg-canvas p-3 text-xs text-slate-300">
+              <div className="font-semibold text-slate-200">{t.tlsActiveInfo}</div>
+              <div className="truncate font-mono text-slate-400">{tlsInfo.subject}</div>
+              <div>
+                {t.tlsIssuer}: <span className="font-mono text-slate-300">{tlsInfo.issuer}</span>
+              </div>
+              <div>
+                {t.tlsValidUntil}:{' '}
+                <span className="font-mono text-slate-200">
+                  {new Date(tlsInfo.validTo).toLocaleDateString()} ({tlsInfo.daysRemaining} {t.tlsDaysLeft})
+                </span>
+              </div>
+              {tlsInfo.subjectAltName && (
+                <div className="truncate font-mono text-[11px] text-slate-500">
+                  SAN: {tlsInfo.subjectAltName}
+                </div>
+              )}
+              {tlsInfo.certPath && (
+                <div className="truncate font-mono text-[11px] text-sky-400">
+                  {tlsInfo.certPath}
+                </div>
+              )}
+            </div>
+          )}
+
           <select
             className="input"
             value={tlsMode}
-            onChange={(e) => setTlsMode(e.target.value as 'off' | 'self-signed' | 'custom')}
+            onChange={(e) => setTlsMode(e.target.value as TlsMode)}
           >
-            <option value="off">HTTP (Reverse Proxy / Off)</option>
-            <option value="self-signed">Self-signed HTTPS</option>
-            <option value="custom">Custom PEM Certificate</option>
+            <option value="off">{t.tlsModeOff}</option>
+            <option value="self-signed">{t.tlsModeSelf}</option>
+            <option value="custom">{t.tlsModeCustom}</option>
+            <option value="custom-path">{t.tlsModePath}</option>
           </select>
+
           {tlsMode === 'custom' && (
             <div className="space-y-3">
               <textarea
@@ -359,6 +454,7 @@ export function SettingsView({
                 placeholder="-----BEGIN CERTIFICATE-----"
                 value={certPem}
                 onChange={(e) => setCertPem(e.target.value)}
+                required
               />
               <textarea
                 rows={4}
@@ -366,45 +462,149 @@ export function SettingsView({
                 placeholder="-----BEGIN PRIVATE KEY-----"
                 value={keyPem}
                 onChange={(e) => setKeyPem(e.target.value)}
+                required
               />
             </div>
           )}
+
+          {tlsMode === 'custom-path' && (
+            <div className="space-y-3">
+              <div>
+                <label className="label">{t.tlsCertPathLabel}</label>
+                <input
+                  className="input font-mono text-xs"
+                  placeholder="/etc/letsencrypt/live/example.com/fullchain.pem"
+                  value={certPath}
+                  onChange={(e) => setCertPath(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label className="label">{t.tlsKeyPathLabel}</label>
+                <input
+                  className="input font-mono text-xs"
+                  placeholder="/etc/letsencrypt/live/example.com/privkey.pem"
+                  value={keyPath}
+                  onChange={(e) => setKeyPath(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+          )}
+
           <p className="text-xs text-slate-400">{t.tlsHint}</p>
           <button type="submit" className="btn-primary">
             {t.save}
           </button>
         </form>
 
-        <div className="card space-y-5">
-          <div>
+        <div className="space-y-6">
+          <form onSubmit={saveClientDefaults} className="card space-y-4">
             <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
-              {t.prometheusTitle}
+              {t.clientDefaultsTitle}
             </h3>
-            <div className="mt-3 flex items-center gap-2">
-              <code className="flex-1 truncate rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-slate-200">
-                /metrics?token={settings?.metricsToken || ''}
-              </code>
-              <button type="button" onClick={() => void rotateMetrics()} className="btn-secondary shrink-0">
-                <RefreshCw className="h-4 w-4" />
-                {t.rotateToken}
-              </button>
+            <div>
+              <label className="label">{t.defaultExpiryDays}</label>
+              <input
+                type="number"
+                min={0}
+                max={3650}
+                className="input font-mono"
+                value={defaultExpiryDays}
+                onChange={(e) => setDefaultExpiryDays(Number(e.target.value))}
+              />
             </div>
-          </div>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="label mb-0">{t.quotas}</label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDefaultQuotas([...defaultQuotas, { limit: '50GB', interval: '720h' }])
+                  }
+                  className="text-xs font-medium text-accent hover:underline"
+                >
+                  + {t.addQuota}
+                </button>
+              </div>
+              <div className="space-y-2">
+                {defaultQuotas.map((q, idx) => (
+                  <div key={idx} className="flex gap-2">
+                    <input
+                      className="input font-mono"
+                      placeholder="50GB"
+                      value={q.limit}
+                      onChange={(e) =>
+                        setDefaultQuotas(
+                          defaultQuotas.map((x, i) =>
+                            i === idx ? { ...x, limit: e.target.value } : x,
+                          ),
+                        )
+                      }
+                    />
+                    <input
+                      className="input font-mono"
+                      placeholder="720h"
+                      value={q.interval}
+                      onChange={(e) =>
+                        setDefaultQuotas(
+                          defaultQuotas.map((x, i) =>
+                            i === idx ? { ...x, interval: e.target.value } : x,
+                          ),
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setDefaultQuotas(defaultQuotas.filter((_, i) => i !== idx))}
+                      className="btn-danger px-2.5"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <button type="submit" className="btn-primary">
+              {t.save}
+            </button>
+          </form>
 
-          <div className="border-t border-line pt-4">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
-              {t.backupTitle}
-            </h3>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => void downloadBackup()} className="btn-secondary">
-                <Download className="h-4 w-4" />
-                {t.exportBackup}
-              </button>
-              <label className="btn-secondary cursor-pointer">
-                <Upload className="h-4 w-4" />
-                {t.restoreBackup}
-                <input type="file" accept=".json" className="hidden" onChange={restoreBackup} />
-              </label>
+          <div className="card space-y-5">
+            <div>
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+                {t.prometheusTitle}
+              </h3>
+              <div className="mt-3 flex items-center gap-2">
+                <code className="flex-1 truncate rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-slate-200">
+                  /metrics?token={settings?.metricsToken || ''}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void rotateMetrics()}
+                  className="btn-secondary shrink-0"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  {t.rotateToken}
+                </button>
+              </div>
+            </div>
+
+            <div className="border-t border-line pt-4">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+                {t.backupTitle}
+              </h3>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => void downloadBackup()} className="btn-secondary">
+                  <Download className="h-4 w-4" />
+                  {t.exportBackup}
+                </button>
+                <label className="btn-secondary cursor-pointer">
+                  <Upload className="h-4 w-4" />
+                  {t.restoreBackup}
+                  <input type="file" accept=".json" className="hidden" onChange={restoreBackup} />
+                </label>
+              </div>
             </div>
           </div>
         </div>

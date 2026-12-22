@@ -1,5 +1,3 @@
-import http from 'node:http';
-import https from 'node:https';
 import path from 'node:path';
 import fs from 'node:fs';
 import express from 'express';
@@ -16,9 +14,16 @@ import { presetsRouter } from './routes/presets.js';
 import { settingsRouter } from './routes/settings.js';
 import { purgeExpiredSessions } from './services/auth.js';
 import { ensurePublicHost } from './services/ip.js';
-import { loadTlsPair } from './services/tls.js';
+import { PanelServer } from './services/panelServer.js';
+import {
+  checkWatchedTlsRenewal,
+  loadTlsPair,
+  renewExpiringSelfSignedIfNeeded,
+} from './services/tls.js';
 
 const log = createLogger('Server');
+
+export let activePanelServer: PanelServer | null = null;
 
 async function main() {
   initDatabase();
@@ -46,6 +51,7 @@ async function main() {
     res.json({
       ok: true,
       uptimeSec: Math.floor(process.uptime()),
+      tls: activePanelServer?.isTlsEnabled() ?? false,
       presets: statuses.length,
       runningPresets: statuses.filter((s) => s.state === 'running').length,
     });
@@ -76,41 +82,52 @@ async function main() {
   });
 
   const settings = getSettings();
-  let server: http.Server | https.Server;
+  let initialTls = null;
   if (settings.tlsEnabled) {
-    const pair = await loadTlsPair();
-    if (pair) {
-      server = https.createServer({ cert: pair.cert, key: pair.key }, app);
+    initialTls = await loadTlsPair();
+    if (initialTls) {
       log.info(`HTTPS enabled (mode=${settings.tlsMode})`);
     } else {
-      log.warn('TLS enabled in settings but certificate files are missing — falling back to HTTP');
-      server = http.createServer(app);
+      log.warn('TLS enabled in settings but certificate files are missing or invalid — serving HTTP');
     }
-  } else {
-    server = http.createServer(app);
   }
 
-  // Periodic housekeeping: expire sessions/tokens and reconcile expired clients every 60s
-  const interval = setInterval(() => {
+  const panelServer = new PanelServer(app, initialTls);
+  activePanelServer = panelServer;
+
+  // Periodic housekeeping: expire sessions/tokens, reconcile expired clients, check TLS watcher
+  const housekeepingTimer = setInterval(() => {
     try {
       purgeExpiredSessions();
       void mitaManager.reconcile();
+      void checkWatchedTlsRenewal().then((pair) => {
+        if (pair) panelServer.applyTls(pair);
+      });
     } catch (err) {
       log.warn(`Scheduler error: ${err instanceof Error ? err.message : String(err)}`);
     }
   }, 60_000);
-  interval.unref();
+  housekeepingTimer.unref();
 
-  server.listen(env.port, env.host, () => {
-    const scheme = server instanceof https.Server ? 'https' : 'http';
+  // Check self-signed certificate renewal every 6 hours
+  const renewTimer = setInterval(() => {
+    void renewExpiringSelfSignedIfNeeded().then((pair) => {
+      if (pair) panelServer.applyTls(pair);
+    });
+  }, 6 * 60 * 60 * 1000);
+  renewTimer.unref();
+
+  panelServer.listen(env.port, env.host, () => {
+    const scheme = panelServer.isTlsEnabled() ? 'https' : 'http';
     log.info(`Deimos listening on ${scheme}://${env.host}:${env.port}`);
   });
 
   const shutdown = async (signal: string) => {
     log.info(`Received ${signal}, shutting down gracefully...`);
-    clearInterval(interval);
+    clearInterval(housekeepingTimer);
+    clearInterval(renewTimer);
     await mitaManager.shutdown();
-    server.close(() => {
+    panelServer.close(() => {
       process.exit(0);
     });
     setTimeout(() => process.exit(1), 5000).unref();

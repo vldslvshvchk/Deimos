@@ -264,6 +264,22 @@ function ClientFormModal({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Prefill global client defaults when creating a new client
+  useEffect(() => {
+    if (client) return;
+    api<{ defaultClientExpiryDays?: number; defaultClientQuotas?: UserQuota[] }>('/api/settings')
+      .then((s) => {
+        if (s.defaultClientExpiryDays && s.defaultClientExpiryDays > 0) {
+          const d = new Date(Date.now() + s.defaultClientExpiryDays * 86_400_000);
+          setExpiresDate(d.toISOString().slice(0, 10));
+        }
+        if (Array.isArray(s.defaultClientQuotas) && s.defaultClientQuotas.length > 0) {
+          setQuotas(s.defaultClientQuotas);
+        }
+      })
+      .catch(() => {});
+  }, [client]);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError('');

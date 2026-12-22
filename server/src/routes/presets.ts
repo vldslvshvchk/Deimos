@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { getDb, getDefaultPreset, getPresetById, listPresets } from '../db/index.js';
 import { mitaManager } from '../mita/manager.js';
@@ -279,6 +280,75 @@ presetsRouter.post('/:id/restart', async (req, res) => {
   }
   await mitaManager.restartPreset(id);
   res.json({ ok: true, status: mitaManager.getStatus(id) });
+});
+
+presetsRouter.post('/:id/set-default', async (req, res) => {
+  const id = Number(req.params.id);
+  const existing = getPresetById(id);
+  if (!existing) {
+    res.status(404).json({ error: 'Preset not found' });
+    return;
+  }
+  getDb().transaction(() => {
+    getDb().prepare('UPDATE presets SET is_default = 0').run();
+    getDb().prepare('UPDATE presets SET is_default = 1, updated_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+  })();
+  res.json({ ...getPresetById(id)!, status: mitaManager.getStatus(id) });
+});
+
+presetsRouter.post('/:id/regenerate-port', async (req, res) => {
+  const id = Number(req.params.id);
+  const existing = getPresetById(id);
+  if (!existing) {
+    res.status(404).json({ error: 'Preset not found' });
+    return;
+  }
+
+  // Pick fresh non-overlapping port ranges keeping the same protocol & span size
+  const used = new Set<number>();
+  for (const p of listPresets()) {
+    if (p.id === id) continue;
+    for (const b of p.portBindings) {
+      if (b.portRange) {
+        const [a, c] = b.portRange.split('-').map(Number);
+        for (let x = a!; x <= c!; x++) used.add(x);
+      } else if (b.port) {
+        used.add(b.port);
+      }
+    }
+  }
+
+  const nextBindings = existing.portBindings.map((b) => {
+    let span = 0;
+    if (b.portRange) {
+      const [a, c] = b.portRange.split('-').map(Number);
+      span = Math.max(0, Math.min(c! - a!, 50));
+    }
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const start = randomInt(10000, 58000);
+      const end = start + span;
+      let free = true;
+      for (let x = start; x <= end; x++) {
+        if (used.has(x)) {
+          free = false;
+          break;
+        }
+      }
+      if (free) {
+        for (let x = start; x <= end; x++) used.add(x);
+        return b.portRange
+          ? { portRange: `${start}-${end}`, protocol: b.protocol }
+          : { port: start, protocol: b.protocol };
+      }
+    }
+    return b;
+  });
+
+  getDb()
+    .prepare('UPDATE presets SET port_bindings_json = ?, updated_at = ? WHERE id = ?')
+    .run(JSON.stringify(nextBindings), new Date().toISOString(), id);
+  await mitaManager.reconcile();
+  res.json({ ...getPresetById(id)!, status: mitaManager.getStatus(id) });
 });
 
 presetsRouter.get('/:id/diagnostics', async (req, res) => {

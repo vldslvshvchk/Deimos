@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Activity, Pencil, Plus, RefreshCw, RotateCw, Trash2 } from 'lucide-react';
+import { Activity, Pencil, Plus, RefreshCw, RotateCw, Shuffle, Star, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import type { Dict } from '../i18n';
 import type {
@@ -39,6 +39,24 @@ export function PresetsView({ t }: { t: Dict }) {
   async function restart(preset: Preset) {
     try {
       await api(`/api/presets/${preset.id}/restart`, { method: 'POST' });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error');
+    }
+  }
+
+  async function setDefault(preset: Preset) {
+    try {
+      await api(`/api/presets/${preset.id}/set-default`, { method: 'POST' });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error');
+    }
+  }
+
+  async function randomizePorts(preset: Preset) {
+    try {
+      await api(`/api/presets/${preset.id}/regenerate-port`, { method: 'POST' });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error');
@@ -171,6 +189,24 @@ export function PresetsView({ t }: { t: Dict }) {
                 <RotateCw className="h-3.5 w-3.5" />
                 {t.restartPreset}
               </button>
+              <button
+                type="button"
+                onClick={() => void randomizePorts(p)}
+                className="btn-secondary px-2.5 py-1.5 text-xs"
+                title={t.randomizePorts}
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+              </button>
+              {!p.isDefault && (
+                <button
+                  type="button"
+                  onClick={() => void setDefault(p)}
+                  className="btn-secondary px-2.5 py-1.5 text-xs"
+                  title={t.setDefaultPreset}
+                >
+                  <Star className="h-3.5 w-3.5" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setEditing(p)}

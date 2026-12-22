@@ -26,6 +26,13 @@ import {
   type SessionInfo,
 } from '../services/auth.js';
 
+import {
+  generateSelfSignedCert,
+  importTlsFromPath,
+  saveCustomTls,
+} from '../services/tls.js';
+import { activePanelServer } from '../index.js';
+
 const log = createLogger('Auth');
 export const authRouter = Router();
 
@@ -37,6 +44,11 @@ const setupSchema = z.object({
   defaultLang: z.enum(['ru', 'en']).optional(),
   portRange: z.string().trim().optional(),
   protocol: z.enum(['TCP', 'UDP']).optional(),
+  tlsMode: z.enum(['off', 'self-signed', 'custom', 'custom-path']).optional(),
+  certPem: z.string().optional(),
+  keyPem: z.string().optional(),
+  certPath: z.string().optional(),
+  keyPath: z.string().optional(),
 });
 
 authRouter.get('/status', (req, res) => {
@@ -91,7 +103,50 @@ authRouter.post('/setup', async (req, res) => {
     return;
   }
 
-  const { username, password, publicHost, panelTitle, defaultLang, portRange, protocol } = parsed.data;
+  const {
+    username,
+    password,
+    publicHost,
+    panelTitle,
+    defaultLang,
+    portRange,
+    protocol,
+    tlsMode,
+    certPem,
+    keyPem,
+    certPath,
+    keyPath,
+  } = parsed.data;
+
+  // Validate and apply TLS choice before completing setup so errors are surfaced cleanly
+  let appliedTlsPair = null;
+  let nextTlsMode: 'off' | 'self-signed' | 'custom' | 'custom-path' = tlsMode || 'off';
+  let nextCertPath = '';
+  let nextKeyPath = '';
+  try {
+    if (nextTlsMode === 'self-signed') {
+      const cn = publicHost || getSettings().publicHost || 'deimos.local';
+      appliedTlsPair = await generateSelfSignedCert(cn, publicHost ? [publicHost] : []);
+    } else if (nextTlsMode === 'custom') {
+      if (!certPem || !keyPem) {
+        res.status(400).json({ error: 'Both certificate and private key PEM are required' });
+        return;
+      }
+      appliedTlsPair = await saveCustomTls(certPem, keyPem);
+    } else if (nextTlsMode === 'custom-path') {
+      if (!certPath || !keyPath) {
+        res.status(400).json({ error: 'Both certificate and private key file paths are required' });
+        return;
+      }
+      appliedTlsPair = await importTlsFromPath(certPath, keyPath);
+      nextCertPath = certPath.trim();
+      nextKeyPath = keyPath.trim();
+    }
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    return;
+  }
+
   const now = new Date().toISOString();
   const hash = hashPassword(password);
 
@@ -106,7 +161,15 @@ authRouter.post('/setup', async (req, res) => {
     ...(publicHost ? { publicHost } : {}),
     ...(panelTitle ? { panelTitle } : {}),
     ...(defaultLang ? { defaultLang } : {}),
+    tlsEnabled: nextTlsMode !== 'off',
+    tlsMode: nextTlsMode,
+    tlsCertPath: nextCertPath,
+    tlsKeyPath: nextKeyPath,
   });
+
+  if (appliedTlsPair) {
+    activePanelServer?.applyTls(appliedTlsPair);
+  }
 
   if (portRange && /^(\d{1,5})(-\d{1,5})?$/.test(portRange)) {
     const binding = portRange.includes('-')
@@ -120,8 +183,8 @@ authRouter.post('/setup', async (req, res) => {
 
   const session = createSession(1, true, req);
   setSessionCookie(req, res, session.token);
-  log.info(`Initial setup completed by admin "${username}"`);
-  res.json({ ok: true, user: { username, totpEnabled: false } });
+  log.info(`Initial setup completed by admin "${username}" (tls=${nextTlsMode})`);
+  res.json({ ok: true, tlsEnabled: nextTlsMode !== 'off', user: { username, totpEnabled: false } });
 });
 
 const loginSchema = z.object({

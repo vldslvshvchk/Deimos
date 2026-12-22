@@ -7,20 +7,33 @@ import { mitaManager } from '../mita/manager.js';
 import { fetchMitaVersion } from '../mita/stats.js';
 import { requireAuth } from '../services/auth.js';
 import { detectPublicIp } from '../services/ip.js';
-import { generateSelfSignedCert, removeTlsFiles, saveCustomTls } from '../services/tls.js';
+import {
+  generateSelfSignedCert,
+  getActiveTlsInfo,
+  importTlsFromPath,
+  removeTlsFiles,
+  saveCustomTls,
+} from '../services/tls.js';
+import { activePanelServer } from '../index.js';
 
 export const settingsRouter = Router();
 settingsRouter.use(requireAuth);
 
 settingsRouter.get('/', async (_req, res) => {
   const settings = getSettings();
-  const mitaVersion = await fetchMitaVersion();
+  const [mitaVersion, tlsInfo] = await Promise.all([fetchMitaVersion(), getActiveTlsInfo()]);
   res.json({
     ...settings,
+    tlsInfo,
     mitaVersion,
     nodeVersion: process.version,
     uptimeSec: Math.floor(process.uptime()),
   });
+});
+
+const quotaSchema = z.object({
+  limit: z.string().trim().regex(/^\d+(B|KB|MB|GB|TB)$/i),
+  interval: z.string().trim().regex(/^\d+(m|h|d)$/i),
 });
 
 const patchSchema = z.object({
@@ -28,6 +41,8 @@ const patchSchema = z.object({
   panelTitle: z.string().trim().min(1).max(64).optional(),
   defaultLang: z.enum(['ru', 'en']).optional(),
   rotateMetricsToken: z.boolean().optional(),
+  defaultClientExpiryDays: z.number().int().min(0).max(3650).optional(),
+  defaultClientQuotas: z.array(quotaSchema).max(5).optional(),
 });
 
 settingsRouter.patch('/', (req, res) => {
@@ -41,6 +56,12 @@ settingsRouter.patch('/', (req, res) => {
     ...(parsed.data.panelTitle ? { panelTitle: parsed.data.panelTitle } : {}),
     ...(parsed.data.defaultLang ? { defaultLang: parsed.data.defaultLang } : {}),
     ...(parsed.data.rotateMetricsToken ? { metricsToken: randomToken(24) } : {}),
+    ...(parsed.data.defaultClientExpiryDays !== undefined
+      ? { defaultClientExpiryDays: parsed.data.defaultClientExpiryDays }
+      : {}),
+    ...(parsed.data.defaultClientQuotas !== undefined
+      ? { defaultClientQuotas: parsed.data.defaultClientQuotas }
+      : {}),
   });
   res.json(updated);
 });
@@ -55,6 +76,10 @@ settingsRouter.post('/detect-ip', async (_req, res) => {
   res.json({ ip, settings: updated });
 });
 
+settingsRouter.get('/tls', async (_req, res) => {
+  res.json(await getActiveTlsInfo());
+});
+
 settingsRouter.post('/tls', async (req, res) => {
   const schema = z.discriminatedUnion('mode', [
     z.object({ mode: z.literal('off') }),
@@ -63,6 +88,11 @@ settingsRouter.post('/tls', async (req, res) => {
       mode: z.literal('custom'),
       certPem: z.string().min(50),
       keyPem: z.string().min(50),
+    }),
+    z.object({
+      mode: z.literal('custom-path'),
+      certPath: z.string().trim().min(2),
+      keyPath: z.string().trim().min(2),
     }),
   ]);
 
@@ -75,16 +105,31 @@ settingsRouter.post('/tls', async (req, res) => {
   try {
     if (parsed.data.mode === 'off') {
       await removeTlsFiles();
-      updateSettings({ tlsEnabled: false, tlsMode: 'off' });
+      updateSettings({ tlsEnabled: false, tlsMode: 'off', tlsCertPath: '', tlsKeyPath: '' });
+      activePanelServer?.applyTls(null);
     } else if (parsed.data.mode === 'self-signed') {
       const settings = getSettings();
-      await generateSelfSignedCert(parsed.data.commonName || settings.publicHost || 'deimos.local');
-      updateSettings({ tlsEnabled: true, tlsMode: 'self-signed' });
+      const cn = parsed.data.commonName || settings.publicHost || 'deimos.local';
+      const pair = await generateSelfSignedCert(cn, settings.publicHost ? [settings.publicHost] : []);
+      updateSettings({ tlsEnabled: true, tlsMode: 'self-signed', tlsCertPath: '', tlsKeyPath: '' });
+      activePanelServer?.applyTls(pair);
+    } else if (parsed.data.mode === 'custom') {
+      const pair = await saveCustomTls(parsed.data.certPem, parsed.data.keyPem);
+      updateSettings({ tlsEnabled: true, tlsMode: 'custom', tlsCertPath: '', tlsKeyPath: '' });
+      activePanelServer?.applyTls(pair);
     } else {
-      await saveCustomTls(parsed.data.certPem, parsed.data.keyPem);
-      updateSettings({ tlsEnabled: true, tlsMode: 'custom' });
+      const pair = await importTlsFromPath(parsed.data.certPath, parsed.data.keyPath);
+      updateSettings({
+        tlsEnabled: true,
+        tlsMode: 'custom-path',
+        tlsCertPath: parsed.data.certPath,
+        tlsKeyPath: parsed.data.keyPath,
+      });
+      activePanelServer?.applyTls(pair);
     }
-    res.json({ ok: true, restartRequired: true, settings: getSettings() });
+
+    const tlsInfo = await getActiveTlsInfo();
+    res.json({ ok: true, restartRequired: false, hotReloaded: true, tlsInfo, settings: getSettings() });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
   }
