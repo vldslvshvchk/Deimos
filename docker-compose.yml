@@ -1,0 +1,32 @@
+services:
+  deimos:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MIERU_VERSION: ${MIERU_VERSION:-3.41.0}
+    image: deimos:latest
+    container_name: deimos
+    restart: unless-stopped
+    # Host networking lets Deimos bind arbitrary TCP/UDP port ranges
+    # configured in Mieru presets without spawning docker-proxy per port.
+    network_mode: host
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: ${HOST:-0.0.0.0}
+      PORT: ${PORT:-51832}
+      DEIMOS_HOST: ${DEIMOS_HOST:-}
+      DATA_DIR: /data
+      RUN_DIR: /var/run/deimos
+      MITA_BIN: /usr/local/bin/mita
+      MIERU_VERSION: ${MIERU_VERSION:-3.41.0}
+    volumes:
+      - deimos_data:/data
+    tmpfs:
+      - /var/run/deimos
+
+volumes:
+  deimos_data:
+    name: deimos_data

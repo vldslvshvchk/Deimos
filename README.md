@@ -1,0 +1,95 @@
+# Deimos
+
+[![CI](https://github.com/vldslvshvchk/Deimos/actions/workflows/ci.yml/badge.svg)](https://github.com/vldslvshvchk/Deimos/actions/workflows/ci.yml)
+[![Publish Docker Image](https://github.com/vldslvshvchk/Deimos/actions/workflows/publish-image.yml/badge.svg)](https://github.com/vldslvshvchk/Deimos/actions/workflows/publish-image.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**Русский** | [English](#english)
+
+Deimos — self-hosted веб-панель управления прокси-сервером **Mieru** (`enfein/mieru` / `mita`) в одном Docker-контейнере. Проект написан с нуля как лёгкий аналог PhobosWG для чистого протокола Mieru (без WireGuard и WARP).
+
+## Возможности
+
+- **Мульти-пресетная архитектура:** несколько независимых процессов `mita`, у каждого свои диапазоны портов (`TCP`/`UDP`), `MTU`, `multiplexing`, `handshakeMode`, `dualStack`, `loggingLevel` и `trafficPattern`.
+- **Умная синхронизация:** при изменении пользователей или уровня логов применяется горячая перезагрузка (`mita reload`) без обрыва текущих соединений; при изменении портов или `trafficPattern` перезапускается только затронутый пресет.
+- **Управление клиентами:** автогенерация логина и пароля, назначение пресета, срок действия (с автоматическим отключением), квоты трафика (`quotas`), заметки и мгновенная смена пароля.
+- **Экспорт подключений:**
+  - человекочитаемые ссылки **`mierus://`** и QR-код (для Karing, Exclave, husi + mieru plugin);
+  - официальный **JSON-профиль** для `mieru` CLI;
+  - готовый **YAML-фрагмент для Mihomo / Clash Meta**;
+  - однострочная команда установки (`/api/install/<token>`) для Linux (systemd), OpenWrt/ImmortalWrt (`procd`) и Keenetic/Netcraze (Entware).
+- **Безопасность и мониторинг:** мастер первичной настройки, сессии в SQLite, rate-limit входа, двухфакторная аутентификация **TOTP (2FA)**, TLS (self-signed или custom PEM), метрики **Prometheus** (`/metrics`), просмотр логов панели и каждого процесса `mita`, резервное копирование/восстановление JSON.
+- **Интерфейс:** русский (по умолчанию) и английский языки, тёмная тема.
+
+## Быстрый старт
+
+На Linux-сервере с установленным Docker (или скрипт сам его поставит):
+
+```bash
+cd Deimos
+sudo bash deploy.sh
+```
+
+Откройте `http://<SERVER_IP>:51832` и пройдите мастер первоначальной настройки: создайте учётную запись администратора, проверьте публичный IP/домен и порты пресета по умолчанию (`TCP 2012-2022`).
+
+### Порты файрвола
+
+| Порт | Назначение |
+| --- | --- |
+| `TCP 51832` | Веб-панель Deimos (рекомендуется закрыть за reverse proxy с HTTPS) |
+| `TCP 2012–2022` | Пресет Mieru по умолчанию (меняется в панели) |
+
+По умолчанию используется `network_mode: host`, чтобы произвольные диапазоны портов из панели работали без перезапуска Docker Compose и без десятков процессов `docker-proxy`.
+
+### Обновление и удаление
+
+```bash
+# Обновление (пересборка образа с сохранением тома deimos_data)
+cd /opt/deimos && sudo docker compose up -d --build
+
+# Полное удаление (с подтверждением YES)
+sudo bash /opt/deimos/destroy.sh
+```
+
+## Документация
+
+- [Архитектура Deimos](docs/ARCHITECTURE.md)
+- [Подключение клиентов](docs/CLIENTS.md)
+
+## Локальная разработка
+
+Требуется Node.js 22+ и локально установленный бинарник `mita` (опционально — без него панель запускается, но процессы `mita` не стартуют):
+
+```bash
+npm --prefix server install
+npm --prefix web install
+npm run typecheck
+npm run build
+```
+
+---
+
+# English
+
+Deimos is a self-hosted **Mieru** (`enfein/mieru` / `mita`) proxy management panel running in a single Docker container, written from scratch with a clean TypeScript backend (Express + SQLite) and React + Tailwind UI.
+
+## Features
+
+- Multiple isolated `mita` presets (TCP/UDP port ranges, MTU, multiplexing, 0-RTT handshake, DNS dual-stack, optional `trafficPattern`).
+- Smart reconciliation with hot `mita reload` for user/log-level updates and automatic crash restarts.
+- Client CRUD with expiration dates, native `mita` traffic quotas, and password rotation.
+- Exports: `mierus://` share link + QR code, official `mieru` client JSON, Mihomo/Clash Meta YAML, and short-lived one-line installer (`/api/install/<token>`) for Linux (systemd), OpenWrt (`procd`), and Keenetic (Entware).
+- Admin security & ops: setup wizard, TOTP 2FA, TLS (self-signed/custom PEM), Prometheus `/metrics`, live logs viewer, and JSON backup/restore.
+
+## Quick start
+
+```bash
+cd Deimos
+sudo bash deploy.sh
+```
+
+Open `http://<SERVER_IP>:51832` to complete the initial setup wizard.
+
+## License
+
+MIT

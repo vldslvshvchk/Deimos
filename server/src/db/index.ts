@@ -1,0 +1,335 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+import { env } from '../env.js';
+import { randomToken } from '../crypto.js';
+import { createLogger } from '../logger.js';
+import type {
+  AdminUser,
+  AppSettings,
+  ClientRecord,
+  InstallTokenRecord,
+  PortBinding,
+  PresetRecord,
+  TrafficPatternConfig,
+  UserQuota,
+} from './types.js';
+
+const log = createLogger('DB');
+
+let db: Database.Database | null = null;
+
+export function getDb(): Database.Database {
+  if (!db) {
+    throw new Error('Database is not initialized');
+  }
+  return db;
+}
+
+export function initDatabase(): Database.Database {
+  fs.mkdirSync(env.dataDir, { recursive: true });
+  const dbPath = path.join(env.dataDir, 'deimos.db');
+  db = new Database(dbPath);
+  db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_user (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      username TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      totp_enabled INTEGER NOT NULL DEFAULT 0,
+      totp_secret TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      admin_id INTEGER NOT NULL,
+      totp_verified INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      ip TEXT,
+      user_agent TEXT,
+      FOREIGN KEY (admin_id) REFERENCES admin_user(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS presets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      description TEXT NOT NULL DEFAULT '',
+      is_default INTEGER NOT NULL DEFAULT 0,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      port_bindings_json TEXT NOT NULL,
+      mtu INTEGER NOT NULL DEFAULT 1400,
+      multiplexing TEXT NOT NULL DEFAULT 'MULTIPLEXING_MIDDLE',
+      handshake_mode TEXT NOT NULL DEFAULT 'HANDSHAKE_STANDARD',
+      dual_stack TEXT NOT NULL DEFAULT 'PREFER_IPv4',
+      logging_level TEXT NOT NULL DEFAULT 'INFO',
+      traffic_pattern_json TEXT,
+      client_socks5_port INTEGER NOT NULL DEFAULT 1080,
+      client_http_proxy_port INTEGER NOT NULL DEFAULT 8080,
+      client_rpc_port INTEGER NOT NULL DEFAULT 8964,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS clients (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      username TEXT NOT NULL,
+      password TEXT NOT NULL,
+      preset_id INTEGER NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      expires_at TEXT,
+      quotas_json TEXT NOT NULL DEFAULT '[]',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (preset_id, username),
+      FOREIGN KEY (preset_id) REFERENCES presets(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS install_tokens (
+      token TEXT PRIMARY KEY,
+      client_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_count INTEGER NOT NULL DEFAULT 0,
+      FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_clients_preset ON clients(preset_id);
+    CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+    CREATE INDEX IF NOT EXISTS idx_install_tokens_expires ON install_tokens(expires_at);
+  `);
+
+  seedDefaults(db);
+  log.info(`Database ready at ${dbPath}`);
+  return db;
+}
+
+function seedDefaults(database: Database.Database): void {
+  const existingSettings = database.prepare('SELECT COUNT(*) as c FROM settings').get() as { c: number };
+  if (existingSettings.c === 0) {
+    const defaults: Record<string, string> = {
+      publicHost: env.publicHostOverride || '',
+      panelTitle: 'Deimos',
+      defaultLang: 'ru',
+      metricsToken: randomToken(24),
+      tlsEnabled: 'false',
+      tlsMode: 'off',
+    };
+    const stmt = database.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
+    for (const [k, v] of Object.entries(defaults)) {
+      stmt.run(k, v);
+    }
+  }
+
+  const presetCount = database.prepare('SELECT COUNT(*) as c FROM presets').get() as { c: number };
+  if (presetCount.c === 0) {
+    const now = new Date().toISOString();
+    const defaultBindings: PortBinding[] = [{ portRange: '2012-2022', protocol: 'TCP' }];
+    database
+      .prepare(
+        `INSERT INTO presets (
+          name, description, is_default, enabled, port_bindings_json,
+          mtu, multiplexing, handshake_mode, dual_stack, logging_level,
+          traffic_pattern_json, client_socks5_port, client_http_proxy_port, client_rpc_port,
+          created_at, updated_at
+        ) VALUES (?, ?, 1, 1, ?, 1400, 'MULTIPLEXING_MIDDLE', 'HANDSHAKE_STANDARD', 'PREFER_IPv4', 'INFO', NULL, 1080, 8080, 8964, ?, ?)`,
+      )
+      .run('default', 'Основной TCP-пресет (порты 2012–2022)', JSON.stringify(defaultBindings), now, now);
+    log.info('Seeded default Mieru preset (TCP 2012-2022)');
+  }
+}
+
+// --- Settings helpers ---
+
+export function getSettings(): AppSettings {
+  const rows = getDb().prepare('SELECT key, value FROM settings').all() as Array<{ key: string; value: string }>;
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  return {
+    publicHost: map.get('publicHost') ?? '',
+    panelTitle: map.get('panelTitle') ?? 'Deimos',
+    defaultLang: (map.get('defaultLang') === 'en' ? 'en' : 'ru') as 'ru' | 'en',
+    metricsToken: map.get('metricsToken') ?? '',
+    tlsEnabled: map.get('tlsEnabled') === 'true',
+    tlsMode: (['off', 'self-signed', 'custom'].includes(map.get('tlsMode') ?? '')
+      ? map.get('tlsMode')
+      : 'off') as AppSettings['tlsMode'],
+  };
+}
+
+export function updateSettings(patch: Partial<AppSettings>): AppSettings {
+  const stmt = getDb().prepare(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+  );
+  const tx = getDb().transaction(() => {
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) continue;
+      stmt.run(k, String(v));
+    }
+  });
+  tx();
+  return getSettings();
+}
+
+// --- Admin helpers ---
+
+interface AdminRow {
+  id: number;
+  username: string;
+  password_hash: string;
+  totp_enabled: number;
+  totp_secret: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function getAdminUser(): AdminUser | null {
+  const row = getDb().prepare('SELECT * FROM admin_user WHERE id = 1').get() as AdminRow | undefined;
+  if (!row) return null;
+  return {
+    id: row.id,
+    username: row.username,
+    passwordHash: row.password_hash,
+    totpEnabled: row.totp_enabled === 1,
+    totpSecret: row.totp_secret,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// --- Preset helpers ---
+
+interface PresetRow {
+  id: number;
+  name: string;
+  description: string;
+  is_default: number;
+  enabled: number;
+  port_bindings_json: string;
+  mtu: number;
+  multiplexing: PresetRecord['multiplexing'];
+  handshake_mode: PresetRecord['handshakeMode'];
+  dual_stack: PresetRecord['dualStack'];
+  logging_level: PresetRecord['loggingLevel'];
+  traffic_pattern_json: string | null;
+  client_socks5_port: number;
+  client_http_proxy_port: number;
+  client_rpc_port: number;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapPreset(row: PresetRow): PresetRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    isDefault: row.is_default === 1,
+    enabled: row.enabled === 1,
+    portBindings: JSON.parse(row.port_bindings_json) as PortBinding[],
+    mtu: row.mtu,
+    multiplexing: row.multiplexing,
+    handshakeMode: row.handshake_mode,
+    dualStack: row.dual_stack,
+    loggingLevel: row.logging_level,
+    trafficPattern: row.traffic_pattern_json ? (JSON.parse(row.traffic_pattern_json) as TrafficPatternConfig) : null,
+    clientSocks5Port: row.client_socks5_port,
+    clientHttpProxyPort: row.client_http_proxy_port,
+    clientRpcPort: row.client_rpc_port,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function listPresets(): PresetRecord[] {
+  const rows = getDb().prepare('SELECT * FROM presets ORDER BY is_default DESC, id ASC').all() as PresetRow[];
+  return rows.map(mapPreset);
+}
+
+export function getPresetById(id: number): PresetRecord | null {
+  const row = getDb().prepare('SELECT * FROM presets WHERE id = ?').get(id) as PresetRow | undefined;
+  return row ? mapPreset(row) : null;
+}
+
+export function getDefaultPreset(): PresetRecord {
+  const row = getDb().prepare('SELECT * FROM presets WHERE is_default = 1 LIMIT 1').get() as PresetRow | undefined;
+  if (!row) {
+    const first = getDb().prepare('SELECT * FROM presets ORDER BY id ASC LIMIT 1').get() as PresetRow | undefined;
+    if (!first) throw new Error('No presets found');
+    return mapPreset(first);
+  }
+  return mapPreset(row);
+}
+
+// --- Client helpers ---
+
+interface ClientRow {
+  id: number;
+  name: string;
+  username: string;
+  password: string;
+  preset_id: number;
+  enabled: number;
+  expires_at: string | null;
+  quotas_json: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapClient(row: ClientRow): ClientRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    username: row.username,
+    password: row.password,
+    presetId: row.preset_id,
+    enabled: row.enabled === 1,
+    expiresAt: row.expires_at,
+    quotas: JSON.parse(row.quotas_json || '[]') as UserQuota[],
+    notes: row.notes,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function listClients(presetId?: number): ClientRecord[] {
+  if (presetId !== undefined) {
+    const rows = getDb()
+      .prepare('SELECT * FROM clients WHERE preset_id = ? ORDER BY id DESC')
+      .all(presetId) as ClientRow[];
+    return rows.map(mapClient);
+  }
+  const rows = getDb().prepare('SELECT * FROM clients ORDER BY id DESC').all() as ClientRow[];
+  return rows.map(mapClient);
+}
+
+export function getClientById(id: number): ClientRecord | null {
+  const row = getDb().prepare('SELECT * FROM clients WHERE id = ?').get(id) as ClientRow | undefined;
+  return row ? mapClient(row) : null;
+}
+
+export function getInstallToken(token: string): InstallTokenRecord | null {
+  const row = getDb().prepare('SELECT * FROM install_tokens WHERE token = ?').get(token) as
+    | { token: string; client_id: number; created_at: string; expires_at: string; used_count: number }
+    | undefined;
+  if (!row) return null;
+  return {
+    token: row.token,
+    clientId: row.client_id,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    usedCount: row.used_count,
+  };
+}

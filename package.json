@@ -1,0 +1,17 @@
+{
+  "name": "deimos",
+  "version": "1.0.0",
+  "description": "Self-hosted Mieru proxy server management panel with multi-preset mita supervision, client exports, and one-line installers.",
+  "private": true,
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:web": "npm --prefix web run dev",
+    "build:server": "npm --prefix server run build",
+    "build:web": "npm --prefix web run build",
+    "build": "npm run build:web && npm run build:server",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix web run typecheck"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

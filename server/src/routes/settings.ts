@@ -1,0 +1,190 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { randomToken } from '../crypto.js';
+import { getDb, getSettings, listClients, listPresets, updateSettings } from '../db/index.js';
+import { clearLogs, getLogs } from '../logger.js';
+import { mitaManager } from '../mita/manager.js';
+import { fetchMitaVersion } from '../mita/stats.js';
+import { requireAuth } from '../services/auth.js';
+import { detectPublicIp } from '../services/ip.js';
+import { generateSelfSignedCert, removeTlsFiles, saveCustomTls } from '../services/tls.js';
+
+export const settingsRouter = Router();
+settingsRouter.use(requireAuth);
+
+settingsRouter.get('/', async (_req, res) => {
+  const settings = getSettings();
+  const mitaVersion = await fetchMitaVersion();
+  res.json({
+    ...settings,
+    mitaVersion,
+    nodeVersion: process.version,
+    uptimeSec: Math.floor(process.uptime()),
+  });
+});
+
+const patchSchema = z.object({
+  publicHost: z.string().trim().max(255).optional(),
+  panelTitle: z.string().trim().min(1).max(64).optional(),
+  defaultLang: z.enum(['ru', 'en']).optional(),
+  rotateMetricsToken: z.boolean().optional(),
+});
+
+settingsRouter.patch('/', (req, res) => {
+  const parsed = patchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid settings', details: parsed.error.flatten() });
+    return;
+  }
+  const updated = updateSettings({
+    ...(parsed.data.publicHost !== undefined ? { publicHost: parsed.data.publicHost } : {}),
+    ...(parsed.data.panelTitle ? { panelTitle: parsed.data.panelTitle } : {}),
+    ...(parsed.data.defaultLang ? { defaultLang: parsed.data.defaultLang } : {}),
+    ...(parsed.data.rotateMetricsToken ? { metricsToken: randomToken(24) } : {}),
+  });
+  res.json(updated);
+});
+
+settingsRouter.post('/detect-ip', async (_req, res) => {
+  const ip = await detectPublicIp();
+  if (!ip) {
+    res.status(502).json({ error: 'Could not detect public IP' });
+    return;
+  }
+  const updated = updateSettings({ publicHost: ip });
+  res.json({ ip, settings: updated });
+});
+
+settingsRouter.post('/tls', async (req, res) => {
+  const schema = z.discriminatedUnion('mode', [
+    z.object({ mode: z.literal('off') }),
+    z.object({ mode: z.literal('self-signed'), commonName: z.string().trim().max(255).optional() }),
+    z.object({
+      mode: z.literal('custom'),
+      certPem: z.string().min(50),
+      keyPem: z.string().min(50),
+    }),
+  ]);
+
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid TLS config', details: parsed.error.flatten() });
+    return;
+  }
+
+  try {
+    if (parsed.data.mode === 'off') {
+      await removeTlsFiles();
+      updateSettings({ tlsEnabled: false, tlsMode: 'off' });
+    } else if (parsed.data.mode === 'self-signed') {
+      const settings = getSettings();
+      await generateSelfSignedCert(parsed.data.commonName || settings.publicHost || 'deimos.local');
+      updateSettings({ tlsEnabled: true, tlsMode: 'self-signed' });
+    } else {
+      await saveCustomTls(parsed.data.certPem, parsed.data.keyPem);
+      updateSettings({ tlsEnabled: true, tlsMode: 'custom' });
+    }
+    res.json({ ok: true, restartRequired: true, settings: getSettings() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+settingsRouter.get('/logs', (req, res) => {
+  const source = typeof req.query.source === 'string' ? req.query.source : undefined;
+  const limit = req.query.limit ? Number(req.query.limit) : 250;
+  const sinceId = req.query.sinceId ? Number(req.query.sinceId) : undefined;
+  res.json({ entries: getLogs({ source, limit, sinceId }) });
+});
+
+settingsRouter.delete('/logs', (req, res) => {
+  const source = typeof req.query.source === 'string' ? req.query.source : undefined;
+  clearLogs(source);
+  res.json({ ok: true });
+});
+
+settingsRouter.get('/backup', (_req, res) => {
+  res.json({
+    exportedAt: new Date().toISOString(),
+    version: '1.0.0',
+    settings: getSettings(),
+    presets: listPresets(),
+    clients: listClients(),
+  });
+});
+
+settingsRouter.post('/backup/restore', async (req, res) => {
+  const schema = z.object({
+    presets: z.array(z.record(z.unknown())).min(1),
+    clients: z.array(z.record(z.unknown())),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid backup payload' });
+    return;
+  }
+
+  try {
+    const database = getDb();
+    const now = new Date().toISOString();
+    database.transaction(() => {
+      database.prepare('DELETE FROM clients').run();
+      database.prepare('DELETE FROM presets').run();
+
+      const insertPreset = database.prepare(`
+        INSERT INTO presets (
+          id, name, description, is_default, enabled, port_bindings_json,
+          mtu, multiplexing, handshake_mode, dual_stack, logging_level,
+          traffic_pattern_json, client_socks5_port, client_http_proxy_port, client_rpc_port,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const p of parsed.data.presets as Array<Record<string, unknown>>) {
+        insertPreset.run(
+          Number(p.id),
+          String(p.name),
+          String(p.description ?? ''),
+          p.isDefault ? 1 : 0,
+          p.enabled === false ? 0 : 1,
+          JSON.stringify(p.portBindings ?? [{ portRange: '2012-2022', protocol: 'TCP' }]),
+          Number(p.mtu ?? 1400),
+          String(p.multiplexing ?? 'MULTIPLEXING_MIDDLE'),
+          String(p.handshakeMode ?? 'HANDSHAKE_STANDARD'),
+          String(p.dualStack ?? 'PREFER_IPv4'),
+          String(p.loggingLevel ?? 'INFO'),
+          p.trafficPattern ? JSON.stringify(p.trafficPattern) : null,
+          Number(p.clientSocks5Port ?? 1080),
+          Number(p.clientHttpProxyPort ?? 8080),
+          Number(p.clientRpcPort ?? 8964),
+          String(p.createdAt ?? now),
+          now,
+        );
+      }
+
+      const insertClient = database.prepare(`
+        INSERT INTO clients (
+          name, username, password, preset_id, enabled, expires_at, quotas_json, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const c of parsed.data.clients as Array<Record<string, unknown>>) {
+        insertClient.run(
+          String(c.name),
+          String(c.username),
+          String(c.password),
+          Number(c.presetId),
+          c.enabled === false ? 0 : 1,
+          c.expiresAt ? String(c.expiresAt) : null,
+          JSON.stringify(c.quotas ?? []),
+          String(c.notes ?? ''),
+          String(c.createdAt ?? now),
+          now,
+        );
+      }
+    })();
+
+    await mitaManager.reconcile();
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
