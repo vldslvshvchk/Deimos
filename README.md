@@ -1,5 +1,6 @@
 # Deimos
 
+[![Release](https://img.shields.io/github/v/release/vldslvshvchk/Deimos)](https://github.com/vldslvshvchk/Deimos/releases)
 [![CI](https://github.com/vldslvshvchk/Deimos/actions/workflows/ci.yml/badge.svg)](https://github.com/vldslvshvchk/Deimos/actions/workflows/ci.yml)
 [![Publish Docker Image](https://github.com/vldslvshvchk/Deimos/actions/workflows/publish-image.yml/badge.svg)](https://github.com/vldslvshvchk/Deimos/actions/workflows/publish-image.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

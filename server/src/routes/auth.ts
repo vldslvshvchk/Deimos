@@ -8,6 +8,7 @@ import {
   verifyTotp,
 } from '../crypto.js';
 import { getAdminUser, getDb, getSettings, updateSettings } from '../db/index.js';
+import { env } from '../env.js';
 import { createLogger } from '../logger.js';
 import { mitaManager } from '../mita/manager.js';
 import {
@@ -59,6 +60,7 @@ authRouter.get('/status', (req, res) => {
       setupRequired: true,
       authenticated: false,
       totpRequired: false,
+      version: env.appVersion,
       defaultLang: settings.defaultLang,
       panelTitle: settings.panelTitle,
       publicHost: settings.publicHost,
@@ -73,6 +75,7 @@ authRouter.get('/status', (req, res) => {
       setupRequired: false,
       authenticated: false,
       totpRequired: false,
+      version: env.appVersion,
       defaultLang: settings.defaultLang,
       panelTitle: settings.panelTitle,
     });
@@ -83,6 +86,7 @@ authRouter.get('/status', (req, res) => {
     setupRequired: false,
     authenticated: !admin.totpEnabled || session.totpVerified,
     totpRequired: admin.totpEnabled && !session.totpVerified,
+    version: env.appVersion,
     user: {
       username: admin.username,
       totpEnabled: admin.totpEnabled,

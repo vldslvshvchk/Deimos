@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { randomToken } from '../crypto.js';
 import { getDb, getSettings, listClients, listPresets, updateSettings } from '../db/index.js';
+import { env } from '../env.js';
 import { clearLogs, getLogs } from '../logger.js';
 import { mitaManager } from '../mita/manager.js';
 import { fetchMitaVersion } from '../mita/stats.js';
@@ -24,6 +25,7 @@ settingsRouter.get('/', async (_req, res) => {
   const [mitaVersion, tlsInfo] = await Promise.all([fetchMitaVersion(), getActiveTlsInfo()]);
   res.json({
     ...settings,
+    appVersion: env.appVersion,
     tlsInfo,
     mitaVersion,
     nodeVersion: process.version,
@@ -151,7 +153,7 @@ settingsRouter.delete('/logs', (req, res) => {
 settingsRouter.get('/backup', (_req, res) => {
   res.json({
     exportedAt: new Date().toISOString(),
-    version: '1.0.0',
+    version: env.appVersion,
     settings: getSettings(),
     presets: listPresets(),
     clients: listClients(),

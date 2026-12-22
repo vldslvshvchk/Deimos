@@ -282,8 +282,8 @@ export function SettingsView({
           </div>
           {settings && (
             <div className="rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-slate-400">
-              mita: {settings.mitaVersion || 'not found'} · node: {settings.nodeVersion} · uptime:{' '}
-              {settings.uptimeSec}s
+              deimos: v{settings.appVersion || '?'} · mita: {settings.mitaVersion || 'not found'} · node:{' '}
+              {settings.nodeVersion} · uptime: {settings.uptimeSec}s
             </div>
           )}
           <button type="submit" className="btn-primary">

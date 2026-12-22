@@ -50,6 +50,7 @@ async function main() {
     const statuses = mitaManager.getAllStatuses();
     res.json({
       ok: true,
+      version: env.appVersion,
       uptimeSec: Math.floor(process.uptime()),
       tls: activePanelServer?.isTlsEnabled() ?? false,
       presets: statuses.length,

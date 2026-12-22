@@ -144,7 +144,14 @@ export function App() {
         </nav>
 
         <div className="hidden border-t border-line p-3 md:block">
-          <div className="mb-2 px-2 text-xs text-slate-500">{auth.user?.username}</div>
+          <div className="mb-2 flex items-center justify-between px-2 text-xs text-slate-500">
+            <span className="truncate">{auth.user?.username}</span>
+            {auth.version && (
+              <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                v{auth.version}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => void logout()}

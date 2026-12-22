@@ -124,6 +124,7 @@ export interface AuthStatus {
   setupRequired: boolean;
   authenticated: boolean;
   totpRequired: boolean;
+  version?: string;
   user?: {
     username: string;
     totpEnabled: boolean;
@@ -201,6 +202,7 @@ export interface TlsCertInfo {
 }
 
 export interface SettingsData {
+  appVersion?: string;
   publicHost: string;
   panelTitle: string;
   defaultLang: Lang;

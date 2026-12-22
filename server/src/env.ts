@@ -1,6 +1,20 @@
+import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+function readAppVersion(): string {
+  try {
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const pkgPath = path.resolve(dir, '..', 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: string };
+    return pkg.version || '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
 
 export const env = {
+  appVersion: readAppVersion(),
   host: process.env.HOST || '0.0.0.0',
   port: Number(process.env.PORT || 9443),
   publicHostOverride: (process.env.DEIMOS_HOST || '').trim(),
