@@ -6,9 +6,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://127.0.0.1:51832',
-      '/metrics': 'http://127.0.0.1:51832',
-      '/healthz': 'http://127.0.0.1:51832',
+      '/api': 'http://127.0.0.1:9443',
+      '/metrics': 'http://127.0.0.1:9443',
+      '/healthz': 'http://127.0.0.1:9443',
     },
   },
   build: {

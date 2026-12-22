@@ -69,7 +69,7 @@ RUN mkdir -p /data /var/run/deimos
 
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
-ENV PORT=51832
+ENV PORT=9443
 ENV DATA_DIR=/data
 ENV RUN_DIR=/var/run/deimos
 ENV MITA_BIN=/usr/local/bin/mita
@@ -78,7 +78,7 @@ ENV WEB_DIST_DIR=/app/web/dist
 ENV TRUST_PROXY=true
 
 VOLUME ["/data"]
-EXPOSE 51832
+EXPOSE 9443
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD curl -fsSk http://127.0.0.1:${PORT}/healthz || curl -fsSk https://127.0.0.1:${PORT}/healthz || exit 1

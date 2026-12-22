@@ -6,7 +6,7 @@
 
 **Русский** | [English](#english)
 
-Deimos — self-hosted веб-панель управления прокси-сервером **Mieru** (`enfein/mieru` / `mita`) в одном Docker-контейнере. Проект написан с нуля как лёгкий аналог PhobosWG для чистого протокола Mieru (без WireGuard и WARP).
+Deimos — self-hosted веб-панель управления прокси-сервером **Mieru** (`enfein/mieru` / `mita`) в одном Docker-контейнере (`amd64` и `arm64`). Проект написан с нуля как лёгкий аналог PhobosWG для чистого протокола Mieru (без WireGuard и WARP).
 
 ## Возможности
 
@@ -21,34 +21,41 @@ Deimos — self-hosted веб-панель управления прокси-с�
 - **Безопасность и мониторинг:** мастер первичной настройки, сессии в SQLite, rate-limit входа, двухфакторная аутентификация **TOTP (2FA)**, TLS (self-signed или custom PEM), метрики **Prometheus** (`/metrics`), просмотр логов панели и каждого процесса `mita`, резервное копирование/восстановление JSON.
 - **Интерфейс:** русский (по умолчанию) и английский языки, тёмная тема.
 
-## Быстрый старт
+## Быстрая установка
 
-На Linux-сервере с установленным Docker (или скрипт сам его поставит):
+Нужен Linux-сервер с публичным IPv4 и правами `root`. Выполните:
 
-```bash
-cd Deimos
-sudo bash deploy.sh
+```shell
+curl -fsSL https://raw.githubusercontent.com/vldslvshvchk/Deimos/main/deploy.sh | sudo bash
 ```
 
-Откройте `http://<SERVER_IP>:51832` и пройдите мастер первоначальной настройки: создайте учётную запись администратора, проверьте публичный IP/домен и порты пресета по умолчанию (`TCP 2012-2022`).
+Скрипт при необходимости установит Docker, подберёт случайный свободный порт панели (`20000–60000`, чтобы снизить шум от сканеров), скачает готовый образ `ghcr.io/vldslvshvchk/deimos:latest`, запустит контейнер и выведет готовый URL панели.
+
+Чтобы задать свой порт или домен:
+
+```shell
+PORT=9443 DEIMOS_HOST=proxy.example.com curl -fsSL https://raw.githubusercontent.com/vldslvshvchk/Deimos/main/deploy.sh | sudo -E bash
+```
+
+Затем откройте выведенный URL и пройдите мастер первоначальной настройки: создайте учётную запись администратора, проверьте публичный IP/домен и порты пресета по умолчанию (`TCP 2012-2022`).
 
 ### Порты файрвола
 
 | Порт | Назначение |
 | --- | --- |
-| `TCP 51832` | Веб-панель Deimos (рекомендуется закрыть за reverse proxy с HTTPS) |
+| `TCP <PORT>` | Веб-панель Deimos (случайный `20000–60000` при установке; `9443` по умолчанию при ручном запуске) |
 | `TCP 2012–2022` | Пресет Mieru по умолчанию (меняется в панели) |
 
-По умолчанию используется `network_mode: host`, чтобы произвольные диапазоны портов из панели работали без перезапуска Docker Compose и без десятков процессов `docker-proxy`.
+По умолчанию используется `network_mode: host`, чтобы произвольные диапазоны портов из панели работали без перезапуска Docker Compose и без десятков процессов `docker-proxy`. Для продакшена рекомендуется поставить Caddy/Nginx с HTTPS перед `127.0.0.1:<PORT>` и закрыть прямой доступ к порту панели.
 
 ### Обновление и удаление
 
-```bash
-# Обновление (пересборка образа с сохранением тома deimos_data)
-cd /opt/deimos && sudo docker compose up -d --build
+```shell
+# Обновление (с сохранением всех клиентов и настроек в томе deimos_data)
+cd /opt/deimos && sudo docker compose pull && sudo docker compose up -d
 
 # Полное удаление (с подтверждением YES)
-sudo bash /opt/deimos/destroy.sh
+curl -fsSL https://raw.githubusercontent.com/vldslvshvchk/Deimos/main/destroy.sh | sudo bash
 ```
 
 ## Документация
@@ -71,7 +78,7 @@ npm run build
 
 # English
 
-Deimos is a self-hosted **Mieru** (`enfein/mieru` / `mita`) proxy management panel running in a single Docker container, written from scratch with a clean TypeScript backend (Express + SQLite) and React + Tailwind UI.
+Deimos is a self-hosted **Mieru** (`enfein/mieru` / `mita`) proxy management panel running in a single Docker container (`amd64` & `arm64`), written from scratch with a clean TypeScript backend (Express + SQLite) and React + Tailwind UI.
 
 ## Features
 
@@ -81,14 +88,19 @@ Deimos is a self-hosted **Mieru** (`enfein/mieru` / `mita`) proxy management pan
 - Exports: `mierus://` share link + QR code, official `mieru` client JSON, Mihomo/Clash Meta YAML, and short-lived one-line installer (`/api/install/<token>`) for Linux (systemd), OpenWrt (`procd`), and Keenetic (Entware).
 - Admin security & ops: setup wizard, TOTP 2FA, TLS (self-signed/custom PEM), Prometheus `/metrics`, live logs viewer, and JSON backup/restore.
 
-## Quick start
+## Quick install
 
-```bash
-cd Deimos
-sudo bash deploy.sh
+```shell
+curl -fsSL https://raw.githubusercontent.com/vldslvshvchk/Deimos/main/deploy.sh | sudo bash
 ```
 
-Open `http://<SERVER_IP>:51832` to complete the initial setup wizard.
+The installer installs Docker if missing, picks a random free panel port (`20000–60000`, override with `PORT=9443`), pulls `ghcr.io/vldslvshvchk/deimos:latest`, starts the container, and prints the panel URL.
+
+## Uninstall
+
+```shell
+curl -fsSL https://raw.githubusercontent.com/vldslvshvchk/Deimos/main/destroy.sh | sudo bash
+```
 
 ## License
 

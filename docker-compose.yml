@@ -1,11 +1,6 @@
 services:
   deimos:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        MIERU_VERSION: ${MIERU_VERSION:-3.41.0}
-    image: deimos:latest
+    image: ${DEIMOS_IMAGE:-ghcr.io/vldslvshvchk/deimos:latest}
     container_name: deimos
     restart: unless-stopped
     # Host networking lets Deimos bind arbitrary TCP/UDP port ranges
@@ -16,7 +11,7 @@ services:
         required: false
     environment:
       HOST: ${HOST:-0.0.0.0}
-      PORT: ${PORT:-51832}
+      PORT: ${PORT:-9443}
       DEIMOS_HOST: ${DEIMOS_HOST:-}
       DATA_DIR: /data
       RUN_DIR: /var/run/deimos

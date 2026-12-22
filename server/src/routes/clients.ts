@@ -9,6 +9,7 @@ import {
   isClientActive,
 } from '../mita/config.js';
 import { mitaManager } from '../mita/manager.js';
+import { env } from '../env.js';
 import { requireAuth } from '../services/auth.js';
 import { resolveClientHost } from '../services/ip.js';
 
@@ -235,7 +236,7 @@ clientsRouter.post('/:id/install-token', (req, res) => {
     .run(token, id, now.toISOString(), expiresAt);
 
   const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-  const hostHeader = req.headers.host || `${resolveClientHost()}:51832`;
+  const hostHeader = req.headers.host || `${resolveClientHost()}:${env.port}`;
   const url = `${proto}://${hostHeader}/api/install/${token}`;
   const uninstallUrl = `${proto}://${hostHeader}/api/install/${token}/uninstall`;
 
