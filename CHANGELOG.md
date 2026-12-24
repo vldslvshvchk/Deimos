@@ -3,6 +3,19 @@
 Все заметные изменения в **Deimos** фиксируются в этом файле.
 Проект придерживается [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [1.6.0] - 2026-12-24
+
+### Added
+- **Официальный бинарник `mieru` внутри Docker-образа** (скачивается с проверкой SHA-256 рядом с `mita`):
+  - **полная ссылка `mieru://`** (base64 protobuf через `mieru export config`) во вкладке *Ссылки mieru(s)://*;
+  - **точное кодирование `traffic-pattern`** (base64 protobuf через `mieru export traffic-pattern`) теперь автоматически включается в **`mierus://`**, **Mihomo YAML** и **sing-box JSON**.
+- **Экспорт `sing-box / AWG Manager`:** новая вкладка с готовым JSON `{ "outbounds": [...] }` (группировка по `TCP`/`UDP`, `server_port`/`server_ports`, `multiplexing`, `traffic_pattern`), полностью совместимая с [hoaxisr/awg-manager](https://github.com/hoaxisr/awg-manager).
+- **Постоянные ссылки подписки `/api/sub/:token`:**
+  - форматы `?format=mierus|mieru|singbox|mihomo|json` (плюс `?b64=1` для `mierus`);
+  - автоматическая миграция колонки `sub_token` в SQLite и ротация токена (`POST /api/clients/:id/rotate-sub-token`);
+  - отключённые или истёкшие клиенты мгновенно получают `403`.
+- Новая вкладка **Подписка** в окне подключения с переключателем форматов, QR-кодом и кнопкой смены ссылки.
+
 ## [1.5.0] - 2026-12-24
 
 ### Added

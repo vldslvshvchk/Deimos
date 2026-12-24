@@ -111,9 +111,20 @@ export interface ClientExport {
   host: string;
   presetName: string;
   clientName: string;
+  mieruLink: string | null;
   mierusLink: string;
+  trafficPatternEncoded: string | null;
   clientJson: Record<string, unknown>;
   mihomoYaml: string;
+  singboxJson: string;
+  subToken: string;
+  subUrls: {
+    mierus: string;
+    mieru: string;
+    mihomo: string;
+    singbox: string;
+    json: string;
+  };
   filename: string;
 }
 

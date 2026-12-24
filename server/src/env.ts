@@ -21,6 +21,7 @@ export const env = {
   dataDir: path.resolve(process.env.DATA_DIR || './data'),
   runDir: path.resolve(process.env.RUN_DIR || '/var/run/deimos'),
   mitaBin: process.env.MITA_BIN || '/usr/local/bin/mita',
+  mieruBin: process.env.MIERU_BIN || '/usr/local/bin/mieru',
   mieruVersion: process.env.MIERU_VERSION || '3.41.0',
   trustProxy: (process.env.TRUST_PROXY || 'true').toLowerCase() === 'true',
   cookieSecure: (process.env.COOKIE_SECURE || 'auto').toLowerCase(),

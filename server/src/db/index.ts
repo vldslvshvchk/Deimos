@@ -91,6 +91,7 @@ export function initDatabase(): Database.Database {
       expires_at TEXT,
       quotas_json TEXT NOT NULL DEFAULT '[]',
       notes TEXT NOT NULL DEFAULT '',
+      sub_token TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       UNIQUE (preset_id, username),
@@ -110,6 +111,23 @@ export function initDatabase(): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
     CREATE INDEX IF NOT EXISTS idx_install_tokens_expires ON install_tokens(expires_at);
   `);
+
+  // Migrate existing clients table to include sub_token if upgrading from <= v1.5.0
+  const clientCols = db.prepare('PRAGMA table_info(clients)').all() as Array<{ name: string }>;
+  if (!clientCols.some((c) => c.name === 'sub_token')) {
+    db.exec('ALTER TABLE clients ADD COLUMN sub_token TEXT');
+    log.info('Migrated clients table: added sub_token column');
+  }
+  const missingSubTokens = db
+    .prepare("SELECT id FROM clients WHERE sub_token IS NULL OR sub_token = ''")
+    .all() as Array<{ id: number }>;
+  if (missingSubTokens.length > 0) {
+    const upd = db.prepare('UPDATE clients SET sub_token = ? WHERE id = ?');
+    for (const row of missingSubTokens) {
+      upd.run(randomToken(18), row.id);
+    }
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_clients_sub_token ON clients(sub_token)');
 
   seedDefaults(db);
   log.info(`Database ready at ${dbPath}`);
@@ -334,6 +352,7 @@ interface ClientRow {
   expires_at: string | null;
   quotas_json: string;
   notes: string;
+  sub_token: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -355,9 +374,15 @@ function mapClient(row: ClientRow): ClientRecord {
     expiresAt: row.expires_at,
     quotas,
     notes: row.notes,
+    subToken: row.sub_token || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+export function getClientBySubToken(token: string): ClientRecord | null {
+  const row = getDb().prepare('SELECT * FROM clients WHERE sub_token = ?').get(token) as ClientRow | undefined;
+  return row ? mapClient(row) : null;
 }
 
 export function listClients(presetId?: number): ClientRecord[] {

@@ -15,10 +15,12 @@ Deimos — self-hosted веб-панель управления прокси-с�
 - **Умная синхронизация:** при изменении пользователей или уровня логов применяется горячая перезагрузка (`mita reload`) без обрыва текущих соединений; при изменении портов или `trafficPattern` перезапускается только затронутый пресет.
 - **Управление клиентами:** автогенерация логина и пароля, назначение пресета, срок действия (с автоматическим отключением), квоты трафика (`quotas`), заметки и мгновенная смена пароля.
 - **Экспорт подключений:**
-  - человекочитаемые ссылки **`mierus://`** и QR-код (для Karing, Exclave, husi + mieru plugin);
+  - ссылки **`mierus://`** и полные **`mieru://`** (base64 protobuf через официальный бинарник `mieru`) + QR-код (для awg-manager, Karing, Exclave, husi + mieru plugin);
+  - **постоянная ссылка подписки** (`/api/sub/<token>?format=mierus|mieru|singbox|mihomo|json`);
+  - готовый **`sing-box` outbound JSON** (прямой импорт в [hoaxisr/awg-manager](https://github.com/hoaxisr/awg-manager) и sing-box, включая `mips`/`mipsel` роутеры);
+  - готовый **YAML-фрагмент для Mihomo / Clash Meta** (`udp: true` и `traffic-pattern`);
   - официальный **JSON-профиль** для `mieru` CLI;
-  - готовый **YAML-фрагмент для Mihomo / Clash Meta**;
-  - однострочная команда установки (`/api/install/<token>`) для Linux (systemd), OpenWrt/ImmortalWrt (`procd`) и Keenetic/Netcraze (Entware).
+  - однострочная команда установки (`/api/install/<token>`) для Linux (systemd), OpenWrt/ImmortalWrt (`procd`) и Keenetic/Netcraze (Entware, с автосозданием `ProxyN` и локальным `/opt/deimos-client/uninstall.sh`).
 - **Безопасность и мониторинг:** двухшаговый мастер первичной настройки (включая выбор TLS), сессии в SQLite, rate-limit входа, двухфакторная аутентификация **TOTP (2FA)**, **TLS с горячим переключением без рестарта** (`self-signed` с автопродлением, вставка PEM, пути к файлам `fullchain`/`privkey` с автообновлением, 308 HTTP→HTTPS редирект и проверка пары cert↔key), глобальные значения по умолчанию для новых клиентов (`userconfig`), метрики **Prometheus** (`/metrics`), просмотр логов панели и каждого процесса `mita`, резервное копирование/восстановление JSON.
 - **Интерфейс:** русский (по умолчанию) и английский языки, тёмная тема.
 
@@ -84,7 +86,7 @@ Deimos написан с нуля и не связан официально с �
 - **[enfein/mieru](https://github.com/enfein/mieru)** — за протокол Mieru, клиент `mieru` и серверный демон `mita` (GPL-3.0). В контейнере `mita` запускается как отдельный процесс и не линкуется с кодом панели.
 - **[Ground-Zerro/Phobos](https://github.com/Ground-Zerro/Phobos)** (PhobosWG) — за вдохновение архитектурой единого Docker-контейнера, пресетами, подходом к горячему переключению HTTP/HTTPS (`panelServer`), монтированию TLS-каталогов и удобными скриптами `deploy.sh` / `destroy.sh`.
 - **[wg-easy/wg-easy](https://github.com/wg-easy/wg-easy)** © Emile Nijssen — за проект, от которого берёт начало PhobosWG.
-- **[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)**, **[KaringX/karing](https://github.com/KaringX/karing)**, **[dyhkwong/Exclave](https://github.com/dyhkwong/Exclave)** и **[xchacha20-poly1305/husi](https://github.com/xchacha20-poly1305/husi)** — за поддержку протокола Mieru в клиентских приложениях.
+- **[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)**, **[hoaxisr/awg-manager](https://github.com/hoaxisr/awg-manager)**, **[KaringX/karing](https://github.com/KaringX/karing)**, **[dyhkwong/Exclave](https://github.com/dyhkwong/Exclave)** и **[xchacha20-poly1305/husi](https://github.com/xchacha20-poly1305/husi)** — за поддержку протокола Mieru в клиентских приложениях (и совместимость форматов `mieru://`, `mierus://`, `sing-box` и `traffic-pattern`).
 
 ## Лицензия
 

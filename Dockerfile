@@ -19,7 +19,7 @@ RUN npm install
 COPY server/ ./
 RUN npm run build && npm prune --omit=dev
 
-# 3) Download official mita binary (with SHA-256 verification)
+# 3) Download official mita & mieru binaries (with SHA-256 verification)
 FROM debian:bookworm-slim AS mita-fetch
 ARG MIERU_VERSION
 ARG TARGETARCH
@@ -34,18 +34,18 @@ RUN set -eu; \
       esac; \
     fi; \
     BASE="https://github.com/enfein/mieru/releases/download/v${MIERU_VERSION}"; \
-    TAR="mita_${MIERU_VERSION}_linux_${ARCH}.tar.gz"; \
-    curl -fsSL "${BASE}/${TAR}" -o "/tmp/${TAR}"; \
-    curl -fsSL "${BASE}/${TAR}.sha256.txt" -o "/tmp/${TAR}.sha256.txt"; \
-    cd /tmp; \
-    EXPECTED="$(awk '{print $1}' "${TAR}.sha256.txt")"; \
-    echo "${EXPECTED}  ${TAR}" | sha256sum -c -; \
-    mkdir -p /tmp/mita-extract; \
-    tar -xzf "${TAR}" -C /tmp/mita-extract; \
-    BIN="$(find /tmp/mita-extract -type f -name mita | head -n 1)"; \
-    test -n "$BIN"; \
-    install -m 0755 "$BIN" /usr/local/bin/mita; \
-    /usr/local/bin/mita version
+    for NAME in mita mieru; do \
+      TAR="${NAME}_${MIERU_VERSION}_linux_${ARCH}.tar.gz"; \
+      curl -fsSL "${BASE}/${TAR}" -o "/tmp/${TAR}"; \
+      curl -fsSL "${BASE}/${TAR}.sha256.txt" -o "/tmp/${TAR}.sha256.txt"; \
+      (cd /tmp && EXPECTED="$(awk '{print $1}' "${TAR}.sha256.txt")" && echo "${EXPECTED}  ${TAR}" | sha256sum -c -); \
+      mkdir -p "/tmp/${NAME}-extract"; \
+      tar -xzf "/tmp/${TAR}" -C "/tmp/${NAME}-extract"; \
+      BIN="$(find "/tmp/${NAME}-extract" -type f -name "${NAME}" | head -n 1)"; \
+      test -n "$BIN"; \
+      install -m 0755 "$BIN" "/usr/local/bin/${NAME}"; \
+      "/usr/local/bin/${NAME}" version; \
+    done
 
 # 4) Runtime image
 FROM node:22-bookworm-slim AS runtime
@@ -60,6 +60,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=mita-fetch /usr/local/bin/mita /usr/local/bin/mita
+COPY --from=mita-fetch /usr/local/bin/mieru /usr/local/bin/mieru
 COPY --from=server-build /build/server/package.json ./server/package.json
 COPY --from=server-build /build/server/node_modules ./server/node_modules
 COPY --from=server-build /build/server/dist ./server/dist
@@ -73,6 +74,7 @@ ENV PORT=9443
 ENV DATA_DIR=/data
 ENV RUN_DIR=/var/run/deimos
 ENV MITA_BIN=/usr/local/bin/mita
+ENV MIERU_BIN=/usr/local/bin/mieru
 ENV MIERU_VERSION=${MIERU_VERSION}
 ENV WEB_DIST_DIR=/app/web/dist
 ENV TRUST_PROXY=true

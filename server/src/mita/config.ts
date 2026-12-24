@@ -124,12 +124,13 @@ export function buildClientJsonConfig(
 
 /**
  * Generates an official human-readable simple share link (`mierus://`)
- * compatible with Karing, Exclave, husi + mieru plugin, and `mieru explain config`.
+ * compatible with Karing, Exclave, husi + mieru plugin, awg-manager, and `mieru explain config`.
  */
 export function buildMierusLink(
   preset: PresetRecord,
   client: ClientRecord,
   publicHost: string,
+  trafficPatternEncoded?: string | null,
 ): string {
   const hostPart = publicHost.includes(':') && !publicHost.startsWith('[') ? `[${publicHost}]` : publicHost;
   const userEnc = encodeURIComponent(client.username);
@@ -144,6 +145,10 @@ export function buildMierusLink(
   for (const b of preset.portBindings) {
     params.append('port', bindingPortValue(b));
     params.append('protocol', b.protocol);
+  }
+
+  if (trafficPatternEncoded) {
+    params.set('traffic-pattern', trafficPatternEncoded);
   }
 
   return `mierus://${userEnc}:${passEnc}@${hostPart}?${params.toString()}`;
@@ -163,6 +168,7 @@ export function buildMihomoYaml(
   preset: PresetRecord,
   client: ClientRecord,
   publicHost: string,
+  trafficPatternEncoded?: string | null,
 ): string {
   const safeYaml = (val: string) => JSON.stringify(val);
   const lines: string[] = ['proxies:'];
@@ -184,9 +190,72 @@ export function buildMihomoYaml(
     lines.push(`    password: ${safeYaml(client.password)}`);
     lines.push(`    multiplexing: ${preset.multiplexing}`);
     lines.push(`    handshake-mode: ${preset.handshakeMode}`);
+    if (trafficPatternEncoded) {
+      lines.push(`    traffic-pattern: ${safeYaml(trafficPatternEncoded)}`);
+    }
   });
 
   return lines.join('\n') + '\n';
+}
+
+function sanitizeTagPart(input: string): string {
+  return input.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'deimos';
+}
+
+/**
+ * Generates sing-box / awg-manager native `mieru` outbounds JSON.
+ * Groups bindings by transport (TCP/UDP) matching awg-manager's assembleMieruOutbound().
+ */
+export function buildSingboxOutbounds(
+  preset: PresetRecord,
+  client: ClientRecord,
+  publicHost: string,
+  trafficPatternEncoded?: string | null,
+): Record<string, unknown>[] {
+  const grouped: Record<'TCP' | 'UDP', PortBinding[]> = { TCP: [], UDP: [] };
+  for (const b of preset.portBindings) {
+    grouped[b.protocol].push(b);
+  }
+
+  const outbounds: Record<string, unknown>[] = [];
+  for (const transport of ['TCP', 'UDP'] as const) {
+    const bindings = grouped[transport];
+    if (bindings.length === 0) continue;
+
+    let serverPort: number | undefined;
+    const serverPorts: string[] = [];
+
+    for (const b of bindings) {
+      if (b.port && !b.portRange && serverPort === undefined) {
+        serverPort = b.port;
+      } else {
+        serverPorts.push(bindingPortValue(b));
+      }
+    }
+
+    const tag = `mieru-${sanitizeTagPart(preset.name)}-${sanitizeTagPart(client.name)}-${transport.toLowerCase()}`;
+    const ob: Record<string, unknown> = {
+      type: 'mieru',
+      tag,
+      server: publicHost,
+      transport,
+      username: client.username,
+      password: client.password,
+      multiplexing: preset.multiplexing,
+    };
+    if (serverPort !== undefined) {
+      ob.server_port = serverPort;
+    }
+    if (serverPorts.length > 0) {
+      ob.server_ports = serverPorts;
+    }
+    if (trafficPatternEncoded) {
+      ob.traffic_pattern = trafficPatternEncoded;
+    }
+    outbounds.push(ob);
+  }
+
+  return outbounds;
 }
 
 export function formatPortSummary(bindings: PortBinding[]): string {

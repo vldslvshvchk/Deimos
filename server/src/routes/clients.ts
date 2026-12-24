@@ -1,13 +1,15 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { generateClientPassword, generateClientUsername, randomShortToken } from '../crypto.js';
+import { generateClientPassword, generateClientUsername, randomShortToken, randomToken } from '../crypto.js';
 import { getClientById, getDb, getDefaultPreset, getPresetById, getSettings, listClients } from '../db/index.js';
 import {
   buildClientJsonConfig,
   buildMierusLink,
   buildMihomoYaml,
+  buildSingboxOutbounds,
   isClientActive,
 } from '../mita/config.js';
+import { exportViaMieruCli } from '../mita/exportCli.js';
 import { mitaManager } from '../mita/manager.js';
 import { env } from '../env.js';
 import { requireAuth } from '../services/auth.js';
@@ -83,8 +85,8 @@ clientsRouter.post('/', async (req, res) => {
     const info = getDb()
       .prepare(
         `INSERT INTO clients (
-          name, username, password, preset_id, enabled, expires_at, quotas_json, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          name, username, password, preset_id, enabled, expires_at, quotas_json, notes, sub_token, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         parsed.data.name,
@@ -95,6 +97,7 @@ clientsRouter.post('/', async (req, res) => {
         expiresAt,
         JSON.stringify(quotas),
         parsed.data.notes ?? '',
+        randomToken(18),
         now,
         now,
       );
@@ -194,7 +197,21 @@ clientsRouter.delete('/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-clientsRouter.get('/:id/export', (req, res) => {
+clientsRouter.post('/:id/rotate-sub-token', (req, res) => {
+  const id = Number(req.params.id);
+  const existing = getClientById(id);
+  if (!existing) {
+    res.status(404).json({ error: 'Client not found' });
+    return;
+  }
+  const nextToken = randomToken(18);
+  getDb()
+    .prepare('UPDATE clients SET sub_token = ?, updated_at = ? WHERE id = ?')
+    .run(nextToken, new Date().toISOString(), id);
+  res.json(getClientById(id));
+});
+
+clientsRouter.get('/:id/export', async (req, res) => {
   const id = Number(req.params.id);
   const client = getClientById(id);
   if (!client) {
@@ -209,16 +226,35 @@ clientsRouter.get('/:id/export', (req, res) => {
 
   const host = resolveClientHost(req.headers.host);
   const clientJson = buildClientJsonConfig(preset, client, host);
-  const mierusLink = buildMierusLink(preset, client, host);
-  const mihomoYaml = buildMihomoYaml(preset, client, host);
+  const hasTp = Boolean(preset.trafficPattern && Object.keys(preset.trafficPattern).length > 0);
+  const native = await exportViaMieruCli(clientJson, hasTp);
+
+  const mierusLink = buildMierusLink(preset, client, host, native.trafficPatternEncoded);
+  const mihomoYaml = buildMihomoYaml(preset, client, host, native.trafficPatternEncoded);
+  const singboxOutbounds = buildSingboxOutbounds(preset, client, host, native.trafficPatternEncoded);
+
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const hostHeader = req.headers.host || `${host}:${env.port}`;
+  const subBase = `${proto}://${hostHeader}/api/sub/${client.subToken}`;
 
   res.json({
     host,
     presetName: preset.name,
     clientName: client.name,
+    mieruLink: native.mieruLink,
     mierusLink,
+    trafficPatternEncoded: native.trafficPatternEncoded,
     clientJson,
     mihomoYaml,
+    singboxJson: JSON.stringify({ outbounds: singboxOutbounds }, null, 2) + '\n',
+    subToken: client.subToken,
+    subUrls: {
+      mierus: subBase,
+      mieru: `${subBase}?format=mieru`,
+      mihomo: `${subBase}?format=mihomo`,
+      singbox: `${subBase}?format=singbox`,
+      json: `${subBase}?format=json`,
+    },
     filename: `deimos-${preset.name}-${client.name}`.replace(/[^a-zA-Z0-9._-]/g, '_'),
   });
 });

@@ -87,6 +87,7 @@ export interface ClientRecord {
   expiresAt: string | null;
   quotas: UserQuota[];
   notes: string;
+  subToken: string;
   createdAt: string;
   updatedAt: string;
 }

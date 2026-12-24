@@ -12,6 +12,7 @@ import { installRouter } from './routes/install.js';
 import { metricsRouter } from './routes/metrics.js';
 import { presetsRouter } from './routes/presets.js';
 import { settingsRouter } from './routes/settings.js';
+import { subRouter } from './routes/sub.js';
 import { purgeExpiredSessions } from './services/auth.js';
 import { ensurePublicHost } from './services/ip.js';
 import { PanelServer } from './services/panelServer.js';
@@ -64,6 +65,7 @@ async function main() {
   app.use('/api/presets', presetsRouter);
   app.use('/api/settings', settingsRouter);
   app.use('/api/install', installRouter);
+  app.use('/api/sub', subRouter);
   app.use('/metrics', metricsRouter);
 
   // Serve built frontend SPA in production
