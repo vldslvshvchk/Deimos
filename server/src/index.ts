@@ -6,6 +6,7 @@ import { initDatabase, getSettings } from './db/index.js';
 import { env } from './env.js';
 import { createLogger } from './logger.js';
 import { mitaManager } from './mita/manager.js';
+import { trafficTracker } from './mita/trafficTracker.js';
 import { authRouter } from './routes/auth.js';
 import { clientsRouter } from './routes/clients.js';
 import { installRouter } from './routes/install.js';
@@ -31,6 +32,7 @@ async function main() {
   initDatabase();
   await ensurePublicHost();
   await mitaManager.init();
+  trafficTracker.start();
 
   const app = express();
   app.disable('x-powered-by');
@@ -132,6 +134,7 @@ async function main() {
     log.info(`Received ${signal}, shutting down gracefully...`);
     clearInterval(housekeepingTimer);
     clearInterval(renewTimer);
+    trafficTracker.stop();
     await mitaManager.shutdown();
     panelServer.close(() => {
       process.exit(0);

@@ -1,6 +1,7 @@
 import { listClients, listPresets } from '../db/index.js';
 import { isClientActive } from '../mita/config.js';
 import { mitaManager } from '../mita/manager.js';
+import { trafficTracker } from '../mita/trafficTracker.js';
 
 function escLabel(val: string): string {
   return val.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
@@ -96,6 +97,23 @@ export async function renderPrometheusMetrics(): Promise<string> {
       lines.push(`deimos_mita_cipher_direct_decrypt{${lbl}} ${p.mita.cipher.directDecrypt}`);
       lines.push(`deimos_mita_cipher_failed_direct_decrypt{${lbl}} ${p.mita.cipher.failedDirectDecrypt}`);
     }
+  }
+
+  lines.push('# HELP deimos_client_online Whether a client was active recently (1) or offline (0)');
+  lines.push('# TYPE deimos_client_online gauge');
+  lines.push('# HELP deimos_client_download_bytes Total downloaded bytes for client');
+  lines.push('# TYPE deimos_client_download_bytes counter');
+  lines.push('# HELP deimos_client_upload_bytes Total uploaded bytes for client');
+  lines.push('# TYPE deimos_client_upload_bytes counter');
+
+  const clientStats = trafficTracker.getAllClientStats();
+  const presetNameById = new Map(summary.presets.map((p) => [p.presetId, p.name]));
+  for (const st of Object.values(clientStats)) {
+    const pName = presetNameById.get(st.presetId) ?? String(st.presetId);
+    const lbl = `client_id="${st.clientId}",username="${escLabel(st.username)}",preset="${escLabel(pName)}"`;
+    lines.push(`deimos_client_online{${lbl}} ${st.online ? 1 : 0}`);
+    lines.push(`deimos_client_download_bytes{${lbl}} ${st.downloadBytes}`);
+    lines.push(`deimos_client_upload_bytes{${lbl}} ${st.uploadBytes}`);
   }
 
   return lines.join('\n') + '\n';

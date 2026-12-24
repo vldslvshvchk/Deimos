@@ -10,6 +10,7 @@ import {
   isClientActive,
 } from '../mita/config.js';
 import { exportViaMieruCli } from '../mita/exportCli.js';
+import { trafficTracker } from '../mita/trafficTracker.js';
 import { mitaManager } from '../mita/manager.js';
 import { env } from '../env.js';
 import { requireAuth } from '../services/auth.js';
@@ -39,6 +40,10 @@ const createClientSchema = z.object({
 });
 
 const updateClientSchema = createClientSchema.partial();
+
+clientsRouter.get('/stats', (_req, res) => {
+  res.json(trafficTracker.getAllClientStats());
+});
 
 clientsRouter.get('/', (req, res) => {
   const presetIdRaw = req.query.presetId;

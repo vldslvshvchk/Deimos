@@ -91,6 +91,25 @@ export interface Preset {
   status: PresetRuntimeStatus;
 }
 
+export interface SpeedPoint {
+  t: number;
+  downBps: number;
+  upBps: number;
+}
+
+export interface ClientLiveStat {
+  clientId: number;
+  username: string;
+  presetId: number;
+  online: boolean;
+  lastActiveAt: string | null;
+  downloadBytes: number;
+  uploadBytes: number;
+  downBps: number;
+  upBps: number;
+  history: SpeedPoint[];
+}
+
 export interface Client {
   id: number;
   name: string;

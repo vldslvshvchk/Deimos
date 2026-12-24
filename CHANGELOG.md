@@ -3,6 +3,15 @@
 Все заметные изменения в **Deimos** фиксируются в этом файле.
 Проект придерживается [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [1.8.0] - 2026-12-25
+
+### Added
+- **Телеметрия клиентов в реальном времени (как в PhobosWG):**
+  - Встроенный zero-dependency gRPC/protobuf клиент (`server/src/mita/grpcMetrics.ts`) опрашивает `ServerManagementService/GetUsers` по UDS-сокету `mita` каждые 3 секунды с точностью до 1 байта.
+  - В строке каждого клиента отображаются: индикатор **Онлайн / Офлайн** (и время последней активности), **скорость загрузки/отдачи (`↓ / ↑`)**, накопленный трафик и **живой SVG-график** скорости (`TrafficSparkline.tsx`, последние ~90 с).
+  - Добавлен эндпоинт `GET /api/clients/stats`.
+  - В Prometheus `/metrics` добавлены метрики `deimos_client_online`, `deimos_client_download_bytes`, `deimos_client_upload_bytes`.
+
 ## [1.7.1] - 2026-12-25
 
 ### Fixed

@@ -10,13 +10,15 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import type { Dict } from '../i18n';
-import type { Client, Preset, UserQuota } from '../types';
+import type { Client, ClientLiveStat, Preset, UserQuota } from '../types';
 import { ClientExportModal } from './ClientExportModal';
 import { Modal } from './Modal';
+import { formatAgo, formatBytes, formatSpeed, TrafficSparkline } from './TrafficSparkline';
 
 export function ClientsView({ t }: { t: Dict }) {
   const [clients, setClients] = useState<Client[]>([]);
   const [presets, setPresets] = useState<Preset[]>([]);
+  const [stats, setStats] = useState<Record<number, ClientLiveStat>>({});
   const [search, setSearch] = useState('');
   const [presetFilter, setPresetFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
@@ -27,9 +29,14 @@ export function ClientsView({ t }: { t: Dict }) {
   async function load() {
     setError('');
     try {
-      const [c, p] = await Promise.all([api<Client[]>('/api/clients'), api<Preset[]>('/api/presets')]);
+      const [c, p, s] = await Promise.all([
+        api<Client[]>('/api/clients'),
+        api<Preset[]>('/api/presets'),
+        api<Record<number, ClientLiveStat>>('/api/clients/stats').catch(() => ({})),
+      ]);
       setClients(c);
       setPresets(p);
+      setStats(s);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error');
     } finally {
@@ -39,6 +46,12 @@ export function ClientsView({ t }: { t: Dict }) {
 
   useEffect(() => {
     void load();
+    const id = setInterval(() => {
+      api<Record<number, ClientLiveStat>>('/api/clients/stats')
+        .then(setStats)
+        .catch(() => {});
+    }, 3000);
+    return () => clearInterval(id);
   }, []);
 
   const presetMap = useMemo(() => new Map(presets.map((p) => [p.id, p])), [presets]);
@@ -137,45 +150,90 @@ export function ClientsView({ t }: { t: Dict }) {
               <thead>
                 <tr className="border-b border-line bg-elevated/40 text-xs uppercase tracking-wide text-slate-400">
                   <th className="px-4 py-3">{t.clientName}</th>
-                  <th className="px-4 py-3">{t.username}</th>
                   <th className="px-4 py-3">{t.preset}</th>
-                  <th className="px-4 py-3">{t.expiry}</th>
                   <th className="px-4 py-3">{t.status}</th>
+                  <th className="px-4 py-3">{t.trafficCol}</th>
+                  <th className="px-4 py-3">{t.graphCol}</th>
+                  <th className="px-4 py-3">{t.expiry}</th>
                   <th className="px-4 py-3 text-right">{t.actions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/60">
                 {filtered.map((c) => {
                   const preset = presetMap.get(c.presetId);
+                  const st = stats[c.id];
+                  const isOnline = Boolean(st?.online && c.active);
                   return (
                     <tr key={c.id} className="hover:bg-elevated/30">
                       <td className="px-4 py-3">
-                        <div className="font-medium text-white">{c.name}</div>
-                        {c.notes && <div className="text-xs text-slate-500">{c.notes}</div>}
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              !c.enabled || c.expired
+                                ? 'bg-slate-600'
+                                : isOnline
+                                  ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
+                                  : 'bg-slate-500'
+                            }`}
+                          />
+                          <div>
+                            <div className="font-medium text-white">{c.name}</div>
+                            <div className="font-mono text-[11px] text-slate-400">{c.username}</div>
+                            {c.notes && <div className="text-[11px] text-slate-500">{c.notes}</div>}
+                          </div>
+                        </div>
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-300">{c.username}</td>
                       <td className="px-4 py-3">
                         <span className="rounded bg-elevated px-2 py-0.5 text-xs text-slate-200">
                           {preset?.name ?? `#${c.presetId}`}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-300">
-                        {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString() : t.noExpiry}
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col items-start gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void toggleEnabled(c)}
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
+                              c.expired
+                                ? 'bg-amber-500/15 text-amber-300'
+                                : !c.enabled
+                                  ? 'bg-slate-700/50 text-slate-400 hover:bg-slate-700'
+                                  : isOnline
+                                    ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                                    : 'bg-slate-700/60 text-slate-300 hover:bg-slate-700'
+                            }`}
+                          >
+                            {c.expired
+                              ? t.expired
+                              : !c.enabled
+                                ? t.disabled
+                                : isOnline
+                                  ? t.online
+                                  : t.offline}
+                          </button>
+                          {c.enabled && !c.expired && !isOnline && (
+                            <span className="text-[10px] text-slate-500">
+                              {formatAgo(st?.lastActiveAt ?? null, t.neverConnected)}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs">
+                        <div className="flex items-center gap-2 text-emerald-300">
+                          <span>↓ {formatSpeed(st?.downBps ?? 0)}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-indigo-300">
+                          <span>↑ {formatSpeed(st?.upBps ?? 0)}</span>
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-slate-500">
+                          ↓ {formatBytes(st?.downloadBytes ?? 0)} · ↑ {formatBytes(st?.uploadBytes ?? 0)}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => void toggleEnabled(c)}
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
-                            c.expired
-                              ? 'bg-amber-500/15 text-amber-300'
-                              : c.enabled
-                                ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                                : 'bg-slate-700/50 text-slate-400 hover:bg-slate-700'
-                          }`}
-                        >
-                          {c.expired ? t.expired : c.enabled ? t.enabled : t.disabled}
-                        </button>
+                        <TrafficSparkline points={st?.history ?? []} />
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-300">
+                        {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString() : t.noExpiry}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-1.5">
