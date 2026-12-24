@@ -3,6 +3,11 @@
 Все заметные изменения в **Deimos** фиксируются в этом файле.
 Проект придерживается [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [1.7.1] - 2026-12-25
+
+### Fixed
+- `uninstall.sh` теперь также удаляет лог-файл `/opt/var/log/deimos-mieru.log`, не оставляя на роутере никаких файлов Deimos.
+
 ## [1.7.0] - 2026-12-24
 
 ### Added

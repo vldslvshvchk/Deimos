@@ -329,7 +329,7 @@ if [ -f /opt/etc/init.d/S99deimos-mieru ]; then
   rm -f /opt/etc/init.d/S99deimos-mieru
 fi
 
-rm -f /opt/var/run/deimos-mieru.pid /opt/bin/mieru /usr/local/bin/mieru
+rm -f /opt/var/run/deimos-mieru.pid /opt/var/log/deimos-mieru.log /opt/bin/mieru /usr/local/bin/mieru
 rm -rf /opt/deimos-client
 echo "[Deimos] Client uninstalled."
 `;
