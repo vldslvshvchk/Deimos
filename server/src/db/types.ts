@@ -125,6 +125,7 @@ export interface AppSettings {
   tlsKeyPath: string;
   defaultClientExpiryDays: number;
   defaultClientQuotas: UserQuota[];
+  sessionTimeoutMinutes: number;
 }
 
 export interface InstallTokenRecord {

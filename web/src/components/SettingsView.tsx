@@ -24,6 +24,7 @@ export function SettingsView({
   const [panelTitle, setPanelTitle] = useState('Deimos');
   const [defaultExpiryDays, setDefaultExpiryDays] = useState(0);
   const [defaultQuotas, setDefaultQuotas] = useState<UserQuota[]>([]);
+  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState(10080);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -52,6 +53,7 @@ export function SettingsView({
       setPanelTitle(s.panelTitle);
       setDefaultExpiryDays(s.defaultClientExpiryDays ?? 0);
       setDefaultQuotas(s.defaultClientQuotas ?? []);
+      setSessionTimeoutMinutes(s.sessionTimeoutMinutes ?? 10080);
       setTlsMode(s.tlsMode);
       setCertPath(s.tlsCertPath ?? '');
       setKeyPath(s.tlsKeyPath ?? '');
@@ -108,6 +110,23 @@ export function SettingsView({
       const res = await api<{ ip: string }>('/api/settings/detect-ip', { method: 'POST' });
       setPublicHost(res.ip);
       setMsg(`IP: ${res.ip}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error');
+    }
+  }
+
+  async function saveSessionTimeout(e: FormEvent) {
+    e.preventDefault();
+    setError('');
+    setMsg('');
+    try {
+      const minutes = Math.max(5, Math.min(43200, Math.round(Number(sessionTimeoutMinutes) || 10080)));
+      await api('/api/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({ sessionTimeoutMinutes: minutes }),
+      });
+      setSessionTimeoutMinutes(minutes);
+      setMsg(t.save + ' OK');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error');
     }
@@ -329,6 +348,47 @@ export function SettingsView({
             <button type="submit" className="btn-secondary">
               {t.changePassword}
             </button>
+          </form>
+
+          <form onSubmit={saveSessionTimeout} className="space-y-3 border-t border-line pt-4">
+            <label className="label mb-0">{t.sessionTimeout}</label>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: '15m', val: 15 },
+                { label: '1h', val: 60 },
+                { label: '6h', val: 360 },
+                { label: '24h', val: 1440 },
+                { label: '7d', val: 10080 },
+                { label: '30d', val: 43200 },
+              ].map((opt) => (
+                <button
+                  key={opt.val}
+                  type="button"
+                  onClick={() => setSessionTimeoutMinutes(opt.val)}
+                  className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${
+                    sessionTimeoutMinutes === opt.val
+                      ? 'border-accent bg-accent-soft text-accent'
+                      : 'border-line bg-elevated text-slate-300 hover:border-slate-500'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                min={5}
+                max={43200}
+                className="input font-mono"
+                value={sessionTimeoutMinutes}
+                onChange={(e) => setSessionTimeoutMinutes(Number(e.target.value))}
+              />
+              <button type="submit" className="btn-secondary shrink-0">
+                {t.save}
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-400">{t.sessionTimeoutHint}</p>
           </form>
 
           <div className="border-t border-line pt-4">

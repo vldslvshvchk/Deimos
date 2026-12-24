@@ -229,6 +229,7 @@ export interface SettingsData {
   tlsKeyPath: string;
   defaultClientExpiryDays: number;
   defaultClientQuotas: UserQuota[];
+  sessionTimeoutMinutes: number;
   tlsInfo?: TlsCertInfo;
   mitaVersion: string | null;
   nodeVersion: string;

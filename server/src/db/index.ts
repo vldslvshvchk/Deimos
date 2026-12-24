@@ -130,8 +130,29 @@ export function initDatabase(): Database.Database {
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_clients_sub_token ON clients(sub_token)');
 
   seedDefaults(db);
+  invalidateSessionsOnVersionChange(db);
   log.info(`Database ready at ${dbPath}`);
   return db;
+}
+
+function invalidateSessionsOnVersionChange(database: Database.Database): void {
+  const row = database.prepare("SELECT value FROM settings WHERE key = 'lastAppVersion'").get() as
+    | { value: string }
+    | undefined;
+  const previous = row?.value ?? '';
+  if (previous !== env.appVersion) {
+    const info = database.prepare('DELETE FROM sessions').run();
+    database
+      .prepare(
+        "INSERT INTO settings (key, value) VALUES ('lastAppVersion', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      )
+      .run(env.appVersion);
+    if (previous) {
+      log.info(
+        `Panel version updated (${previous} -> ${env.appVersion}): invalidated ${info.changes} session(s), re-login required`,
+      );
+    }
+  }
 }
 
 function seedDefaults(database: Database.Database): void {
@@ -218,6 +239,10 @@ export function getSettings(): AppSettings {
     defaultClientQuotas = [];
   }
 
+  const rawTimeout = Number(map.get('sessionTimeoutMinutes') ?? '10080');
+  const sessionTimeoutMinutes =
+    Number.isFinite(rawTimeout) && rawTimeout >= 5 && rawTimeout <= 43200 ? Math.round(rawTimeout) : 10080;
+
   return {
     publicHost: map.get('publicHost') ?? '',
     panelTitle: map.get('panelTitle') ?? 'Deimos',
@@ -229,6 +254,7 @@ export function getSettings(): AppSettings {
     tlsKeyPath: map.get('tlsKeyPath') ?? '',
     defaultClientExpiryDays: Math.max(0, Number(map.get('defaultClientExpiryDays') ?? '0') || 0),
     defaultClientQuotas,
+    sessionTimeoutMinutes,
   };
 }
 

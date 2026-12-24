@@ -6,7 +6,7 @@ import { env } from '../env.js';
 import { clearLogs, getLogs } from '../logger.js';
 import { mitaManager } from '../mita/manager.js';
 import { fetchMitaVersion } from '../mita/stats.js';
-import { requireAuth } from '../services/auth.js';
+import { capExistingSessionsExpiry, requireAuth } from '../services/auth.js';
 import { detectPublicIp } from '../services/ip.js';
 import {
   generateSelfSignedCert,
@@ -46,6 +46,7 @@ const patchSchema = z.object({
   rotateMetricsToken: z.boolean().optional(),
   defaultClientExpiryDays: z.number().int().min(0).max(3650).optional(),
   defaultClientQuotas: z.array(quotaSchema).max(5).optional(),
+  sessionTimeoutMinutes: z.number().int().min(5).max(43200).optional(),
 });
 
 settingsRouter.patch('/', (req, res) => {
@@ -65,7 +66,13 @@ settingsRouter.patch('/', (req, res) => {
     ...(parsed.data.defaultClientQuotas !== undefined
       ? { defaultClientQuotas: parsed.data.defaultClientQuotas }
       : {}),
+    ...(parsed.data.sessionTimeoutMinutes !== undefined
+      ? { sessionTimeoutMinutes: parsed.data.sessionTimeoutMinutes }
+      : {}),
   });
+  if (parsed.data.sessionTimeoutMinutes !== undefined) {
+    capExistingSessionsExpiry();
+  }
   res.json(updated);
 });
 

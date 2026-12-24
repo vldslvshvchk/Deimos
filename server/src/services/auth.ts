@@ -1,10 +1,14 @@
 import type { NextFunction, Request, Response } from 'express';
-import { getAdminUser, getDb } from '../db/index.js';
+import { getAdminUser, getDb, getSettings } from '../db/index.js';
 import { randomToken } from '../crypto.js';
 import { env } from '../env.js';
 
 export const SESSION_COOKIE = 'deimos_session';
-const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
+
+export function getSessionTtlMs(): number {
+  const minutes = getSettings().sessionTimeoutMinutes;
+  return Math.max(5, Math.min(minutes, 43200)) * 60 * 1000;
+}
 
 export interface SessionInfo {
   token: string;
@@ -48,7 +52,7 @@ export function createSession(
 ): SessionInfo {
   const token = randomToken(32);
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + SESSION_TTL_MS).toISOString();
+  const expiresAt = new Date(now.getTime() + getSessionTtlMs()).toISOString();
   getDb()
     .prepare(
       `INSERT INTO sessions (token, admin_id, totp_verified, created_at, expires_at, ip, user_agent)
@@ -114,12 +118,19 @@ export function shouldUseSecureCookie(req: Request): boolean {
   return req.secure || req.headers['x-forwarded-proto'] === 'https';
 }
 
+export function capExistingSessionsExpiry(): void {
+  const maxExpiresAt = new Date(Date.now() + getSessionTtlMs()).toISOString();
+  getDb()
+    .prepare('UPDATE sessions SET expires_at = ? WHERE expires_at > ?')
+    .run(maxExpiresAt, maxExpiresAt);
+}
+
 export function setSessionCookie(req: Request, res: Response, token: string): void {
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: shouldUseSecureCookie(req),
-    maxAge: SESSION_TTL_MS,
+    maxAge: getSessionTtlMs(),
     path: '/',
   });
 }
