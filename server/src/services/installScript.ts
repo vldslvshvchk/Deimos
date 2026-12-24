@@ -20,12 +20,12 @@ set -eu
 MIERU_VERSION="${version}"
 INSTALL_DIR="/opt/deimos-client"
 CONFIG_FILE="$INSTALL_DIR/client.json"
-BIN_PATH="/usr/local/bin/mieru"
+BIN_PATH="$INSTALL_DIR/mieru"
 SOCKS_PORT="${preset.clientSocks5Port}"
 HTTP_PORT="${preset.clientHttpProxyPort}"
 
 if [ "$(id -u)" -ne 0 ]; then
-  echo "[Deimos] Please run as root (sudo)." >&2
+  echo "[Deimos] Please run as root." >&2
   exit 1
 fi
 
@@ -68,6 +68,12 @@ mkdir -p "$INSTALL_DIR"
 cp "$MIERU_FOUND" "$BIN_PATH"
 chmod 755 "$BIN_PATH"
 
+if [ -d /opt/bin ]; then
+  ln -sf "$BIN_PATH" /opt/bin/mieru
+elif [ -d /usr/local/bin ]; then
+  ln -sf "$BIN_PATH" /usr/local/bin/mieru
+fi
+
 cat > "$CONFIG_FILE" << 'DEIMOS_EOF'
 ${clientJson}
 DEIMOS_EOF
@@ -78,6 +84,7 @@ ${buildUninstallScript().trimEnd()}
 UNINSTALL_EOF
 chmod 755 "$INSTALL_DIR/uninstall.sh"
 
+SERVICE_HINT=""
 if [ -f /etc/openwrt_release ] && command -v uci >/dev/null 2>&1; then
   echo "[Deimos] Detected OpenWrt/ImmortalWrt — configuring procd service..."
   cat > /etc/init.d/deimos-mieru << 'OPENWRT_EOF'
@@ -88,7 +95,7 @@ USE_PROCD=1
 
 start_service() {
   procd_open_instance
-  procd_set_param command /usr/local/bin/mieru run
+  procd_set_param command /opt/deimos-client/mieru run
   procd_set_param env MIERU_CONFIG_JSON_FILE=/opt/deimos-client/client.json
   procd_set_param respawn
   procd_set_param stdout 1
@@ -99,20 +106,65 @@ OPENWRT_EOF
   chmod +x /etc/init.d/deimos-mieru
   /etc/init.d/deimos-mieru enable
   /etc/init.d/deimos-mieru restart
+  SERVICE_HINT="/etc/init.d/deimos-mieru {start|stop|restart|status}"
 elif command -v ndmc >/dev/null 2>&1 && [ -d /opt/etc/init.d ]; then
   echo "[Deimos] Detected Keenetic/Entware — configuring init script..."
   cat > /opt/etc/init.d/S99deimos-mieru << 'ENTWARE_EOF'
 #!/bin/sh
-ENABLED=yes
-PROCS=mieru
-ARGS="run"
-PREARGS="env MIERU_CONFIG_JSON_FILE=/opt/deimos-client/client.json"
-DESC="Deimos Mieru client"
-PATH=/opt/sbin:/opt/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-. /opt/etc/init.d/rc.func
+PIDFILE=/opt/var/run/deimos-mieru.pid
+LOGFILE=/opt/var/log/deimos-mieru.log
+BIN=/opt/deimos-client/mieru
+CONF=/opt/deimos-client/client.json
+export MIERU_CONFIG_JSON_FILE="$CONF"
+
+is_running() {
+  [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null
+}
+
+case "$1" in
+  start)
+    if is_running; then
+      echo "deimos-mieru is already running (PID $(cat "$PIDFILE"))"
+      exit 0
+    fi
+    mkdir -p /opt/var/run /opt/var/log
+    "$BIN" run >> "$LOGFILE" 2>&1 &
+    echo $! > "$PIDFILE"
+    echo "deimos-mieru started (PID $!)"
+    ;;
+  stop)
+    if is_running; then
+      kill "$(cat "$PIDFILE")" 2>/dev/null || true
+      sleep 1
+      kill -9 "$(cat "$PIDFILE")" 2>/dev/null || true
+      rm -f "$PIDFILE"
+      echo "deimos-mieru stopped"
+    else
+      rm -f "$PIDFILE"
+      echo "deimos-mieru is not running"
+    fi
+    ;;
+  restart)
+    "$0" stop
+    "$0" start
+    ;;
+  status)
+    if is_running; then
+      echo "deimos-mieru is running (PID $(cat "$PIDFILE"))"
+      exit 0
+    fi
+    echo "deimos-mieru is stopped"
+    exit 1
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart|status}"
+    exit 1
+    ;;
+esac
 ENTWARE_EOF
   chmod +x /opt/etc/init.d/S99deimos-mieru
   /opt/etc/init.d/S99deimos-mieru restart
+  SERVICE_HINT="/opt/etc/init.d/S99deimos-mieru {start|stop|restart|status}"
 elif command -v systemctl >/dev/null 2>&1; then
   echo "[Deimos] Detected systemd — configuring deimos-mieru.service..."
   cat > /etc/systemd/system/deimos-mieru.service << 'SYSTEMD_EOF'
@@ -124,7 +176,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 Environment="MIERU_CONFIG_JSON_FILE=/opt/deimos-client/client.json"
-ExecStart=/usr/local/bin/mieru run
+ExecStart=/opt/deimos-client/mieru run
 Restart=always
 RestartSec=3
 
@@ -133,6 +185,7 @@ WantedBy=multi-user.target
 SYSTEMD_EOF
   systemctl daemon-reload
   systemctl enable --now deimos-mieru.service
+  SERVICE_HINT="systemctl {status|restart|stop} deimos-mieru"
 else
   echo "[Deimos] No supported init system detected. Start manually with:"
   echo "  MIERU_CONFIG_JSON_FILE=$CONFIG_FILE $BIN_PATH run"
@@ -142,7 +195,11 @@ echo ""
 echo "[Deimos] Installed successfully!"
 echo "  SOCKS5 proxy: 127.0.0.1:\${SOCKS_PORT}"
 echo "  HTTP proxy:   127.0.0.1:\${HTTP_PORT}"
+echo "  Binary:       \${BIN_PATH}"
 echo "  Config file:  \${CONFIG_FILE}"
+if [ -n "$SERVICE_HINT" ]; then
+  echo "  Service:      \${SERVICE_HINT}"
+fi
 echo "  Uninstall:    \${INSTALL_DIR}/uninstall.sh"
 echo "  Share link:   ${shareLink}"
 `;
@@ -152,7 +209,7 @@ export function buildUninstallScript(): string {
   return `#!/bin/sh
 set -eu
 if [ "$(id -u)" -ne 0 ]; then
-  echo "[Deimos] Please run as root (sudo)." >&2
+  echo "[Deimos] Please run as root." >&2
   exit 1
 fi
 
@@ -173,7 +230,8 @@ if [ -f /opt/etc/init.d/S99deimos-mieru ]; then
   rm -f /opt/etc/init.d/S99deimos-mieru
 fi
 
-rm -rf /opt/deimos-client /usr/local/bin/mieru
+rm -f /opt/var/run/deimos-mieru.pid /opt/bin/mieru /usr/local/bin/mieru
+rm -rf /opt/deimos-client
 echo "[Deimos] Client uninstalled."
 `;
 }

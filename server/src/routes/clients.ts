@@ -248,7 +248,7 @@ clientsRouter.post('/:id/install-token', (req, res) => {
     token,
     expiresAt,
     url,
-    command: `curl -fsSL "${url}" | sudo sh`,
-    uninstallCommand: `curl -fsSL "${uninstallUrl}" | sudo sh`,
+    command: `curl -fsSL "${url}" | sh`,
+    uninstallCommand: `curl -fsSL "${uninstallUrl}" | sh`,
   });
 });

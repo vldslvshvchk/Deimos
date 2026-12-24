@@ -3,6 +3,14 @@
 Все заметные изменения в **Deimos** фиксируются в этом файле.
 Проект придерживается [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [1.4.2] - 2026-12-24
+
+### Fixed
+- **Совместимость установки на Keenetic / Entware и OpenWrt:**
+  - бинарник `mieru` теперь ставится в **`/opt/deimos-client/mieru`** вместо `/usr/local/bin/mieru` (на Keenetic корневая ФС read-only и `/usr/local/bin` отсутствует); при наличии `/opt/bin` или `/usr/local/bin` создаётся симлинк;
+  - init-скрипт Entware `/opt/etc/init.d/S99deimos-mieru` переписан без зависимости от `rc.func PREARGS` — корректно поддерживает `start|stop|restart|status`, PID-файл и лог `/opt/var/log/deimos-mieru.log`;
+  - генерируемые команды установки/удаления в панели используют `| sh` (без `sudo`), чтобы работать на роутерах из коробки.
+
 ## [1.4.1] - 2026-12-24
 
 ### Added
