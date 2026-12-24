@@ -164,7 +164,7 @@ export function ClientsView({ t }: { t: Dict }) {
                   const st = stats[c.id];
                   const isOnline = Boolean(st?.online && c.active);
                   return (
-                    <tr key={c.id} className="hover:bg-elevated/30">
+                    <tr key={c.id} className={`hover:bg-elevated/30 ${!c.enabled ? 'opacity-60' : ''}`}>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <span
@@ -189,33 +189,48 @@ export function ClientsView({ t }: { t: Dict }) {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex flex-col items-start gap-1">
+                        <div className="flex items-center gap-2.5">
                           <button
                             type="button"
+                            role="switch"
+                            aria-checked={c.enabled}
+                            title={c.enabled ? t.enabled : t.disabled}
                             onClick={() => void toggleEnabled(c)}
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
-                              c.expired
-                                ? 'bg-amber-500/15 text-amber-300'
-                                : !c.enabled
-                                  ? 'bg-slate-700/50 text-slate-400 hover:bg-slate-700'
-                                  : isOnline
-                                    ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                                    : 'bg-slate-700/60 text-slate-300 hover:bg-slate-700'
+                            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-accent/50 ${
+                              c.enabled ? 'bg-emerald-500' : 'bg-slate-700'
                             }`}
                           >
-                            {c.expired
-                              ? t.expired
-                              : !c.enabled
-                                ? t.disabled
-                                : isOnline
-                                  ? t.online
-                                  : t.offline}
+                            <span
+                              className="inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform"
+                              style={{ transform: c.enabled ? 'translateX(18px)' : 'translateX(3px)' }}
+                            />
                           </button>
-                          {c.enabled && !c.expired && !isOnline && (
-                            <span className="text-[10px] text-slate-500">
-                              {formatAgo(st?.lastActiveAt ?? null, t.neverConnected)}
+                          <div className="flex flex-col items-start gap-0.5">
+                            <span
+                              className={`text-xs font-medium ${
+                                c.expired
+                                  ? 'text-amber-300'
+                                  : !c.enabled
+                                    ? 'text-slate-400'
+                                    : isOnline
+                                      ? 'text-emerald-300'
+                                      : 'text-slate-300'
+                              }`}
+                            >
+                              {c.expired
+                                ? t.expired
+                                : !c.enabled
+                                  ? t.disabled
+                                  : isOnline
+                                    ? t.online
+                                    : t.offline}
                             </span>
-                          )}
+                            {c.enabled && !c.expired && !isOnline && (
+                              <span className="text-[10px] text-slate-500">
+                                {formatAgo(st?.lastActiveAt ?? null, t.neverConnected)}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td className="px-4 py-3 font-mono text-xs">
