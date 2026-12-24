@@ -3,6 +3,11 @@
 Все заметные изменения в **Deimos** фиксируются в этом файле.
 Проект придерживается [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [1.3.1] - 2026-12-24
+
+### Fixed
+- **Монтирование TLS-каталогов как в PhobosWG:** в `docker-compose.yml` и `deploy.sh` добавлены read-only bind-монтирования `/etc/letsencrypt`, `/root/cert` и `/root/.acme.sh` (`create_host_path: true`), чтобы режим `custom-path` работал из коробки без ручной правки compose-файла.
+
 ## [1.3.0] - 2026-12-22
 
 ### Added

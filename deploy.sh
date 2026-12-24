@@ -112,6 +112,24 @@ services:
       MIERU_VERSION: ${MIERU_VERSION:-3.41.0}
     volumes:
       - deimos_data:/data
+      - type: bind
+        source: /etc/letsencrypt
+        target: /etc/letsencrypt
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /root/cert
+        target: /root/cert
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /root/.acme.sh
+        target: /root/.acme.sh
+        read_only: true
+        bind:
+          create_host_path: true
     tmpfs:
       - /var/run/deimos
 
