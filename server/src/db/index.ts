@@ -156,6 +156,35 @@ function seedDefaults(database: Database.Database): void {
 
 // --- Settings helpers ---
 
+export function normalizeQuotas(raw: unknown): UserQuota[] {
+  if (!Array.isArray(raw)) return [];
+  const out: UserQuota[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.days === 'number' && typeof obj.megabytes === 'number' && obj.days > 0 && obj.megabytes > 0) {
+      out.push({ days: Math.round(obj.days), megabytes: Math.round(obj.megabytes) });
+      continue;
+    }
+    // Migrate legacy { limit: "10GB", interval: "24h" } format to official mita { days, megabytes }
+    if (typeof obj.limit === 'string' && typeof obj.interval === 'string') {
+      const lm = obj.limit.trim().match(/^(\d+(?:\.\d+)?)(B|KB|MB|GB|TB)$/i);
+      const im = obj.interval.trim().match(/^(\d+)(m|h|d)$/i);
+      if (lm && im) {
+        const val = Number(lm[1]);
+        const unit = lm[2]!.toUpperCase();
+        const mult = unit === 'TB' ? 1024 * 1024 : unit === 'GB' ? 1024 : unit === 'MB' ? 1 : 1 / 1024;
+        const megabytes = Math.max(1, Math.round(val * mult));
+        const iv = Number(im[1]);
+        const iu = im[2]!.toLowerCase();
+        const days = Math.max(1, Math.round(iu === 'd' ? iv : iu === 'h' ? iv / 24 : iv / 1440));
+        out.push({ days, megabytes });
+      }
+    }
+  }
+  return out;
+}
+
 export function getSettings(): AppSettings {
   const rows = getDb().prepare('SELECT key, value FROM settings').all() as Array<{ key: string; value: string }>;
   const map = new Map(rows.map((r) => [r.key, r.value]));
@@ -166,8 +195,7 @@ export function getSettings(): AppSettings {
 
   let defaultClientQuotas: UserQuota[] = [];
   try {
-    const parsed = JSON.parse(map.get('defaultClientQuotas') ?? '[]');
-    if (Array.isArray(parsed)) defaultClientQuotas = parsed as UserQuota[];
+    defaultClientQuotas = normalizeQuotas(JSON.parse(map.get('defaultClientQuotas') ?? '[]'));
   } catch {
     defaultClientQuotas = [];
   }
@@ -311,6 +339,12 @@ interface ClientRow {
 }
 
 function mapClient(row: ClientRow): ClientRecord {
+  let quotas: UserQuota[] = [];
+  try {
+    quotas = normalizeQuotas(JSON.parse(row.quotas_json || '[]'));
+  } catch {
+    quotas = [];
+  }
   return {
     id: row.id,
     name: row.name,
@@ -319,7 +353,7 @@ function mapClient(row: ClientRow): ClientRecord {
     presetId: row.preset_id,
     enabled: row.enabled === 1,
     expiresAt: row.expires_at,
-    quotas: JSON.parse(row.quotas_json || '[]') as UserQuota[],
+    quotas,
     notes: row.notes,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

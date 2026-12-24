@@ -20,8 +20,8 @@ export interface PortBinding {
 }
 
 export interface UserQuota {
-  limit: string; // e.g. "10GB", "500MB"
-  interval: string; // e.g. "24h", "720h"
+  days: number; // positive integer, e.g. 1, 7, 30
+  megabytes: number; // positive integer in MB, e.g. 1024, 10240
 }
 
 export interface TrafficPatternConfig {
@@ -30,7 +30,7 @@ export interface TrafficPatternConfig {
   tcpFragment?: {
     enable?: boolean;
     maxSleepMs?: number;
-    target?: 'TCP_FRAGMENT_TARGET_FIRST_WRITE' | 'TCP_FRAGMENT_TARGET_ALL_WRITES';
+    target?: 'TCP_FRAGMENT_TARGET_FIRST_WRITE' | 'TCP_FRAGMENT_TARGET_SESSION';
     minLen?: number;
     maxLen?: number;
     maxFragments?: number;
@@ -47,7 +47,12 @@ export interface TrafficPatternConfig {
     maxEndPaddingLen?: number;
   };
   lowEntropy?: {
-    mode?: 'LOW_ENTROPY_MODE_OFF' | 'LOW_ENTROPY_MODE_32' | 'LOW_ENTROPY_MODE_56';
+    mode?:
+      | 'LOW_ENTROPY_MODE_OFF'
+      | 'LOW_ENTROPY_MODE_32'
+      | 'LOW_ENTROPY_MODE_40'
+      | 'LOW_ENTROPY_MODE_48'
+      | 'LOW_ENTROPY_MODE_56';
     maskRotation?: string;
   };
 }

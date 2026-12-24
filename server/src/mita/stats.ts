@@ -102,6 +102,14 @@ export async function fetchMitaConnectionsText(udsPath: string): Promise<string 
   }
 }
 
+export async function fetchMitaQuotasText(udsPath: string): Promise<string | null> {
+  try {
+    return (await runMitaCommand(udsPath, ['get', 'quotas'])).trim();
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchMitaVersion(): Promise<string | null> {
   try {
     const { stdout } = await execFileAsync(env.mitaBin, ['version'], { timeout: 3000 });

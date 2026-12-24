@@ -290,7 +290,9 @@ function ClientFormModal({
         ...(username.trim() ? { username: username.trim() } : {}),
         presetId,
         expiresAt: expiresDate ? new Date(`${expiresDate}T23:59:59Z`).toISOString() : null,
-        quotas: quotas.filter((q) => q.limit.trim() && q.interval.trim()),
+        quotas: quotas
+          .filter((q) => Number(q.days) > 0 && Number(q.megabytes) > 0)
+          .map((q) => ({ days: Math.round(Number(q.days)), megabytes: Math.round(Number(q.megabytes)) })),
         notes,
       };
       if (client) {
@@ -349,10 +351,10 @@ function ClientFormModal({
         </div>
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <label className="label mb-0">{t.quotas}</label>
+            <label className="label mb-0">{t.quotas} (days / MB)</label>
             <button
               type="button"
-              onClick={() => setQuotas([...quotas, { limit: '10GB', interval: '24h' }])}
+              onClick={() => setQuotas([...quotas, { days: 1, megabytes: 1024 }])}
               className="text-xs font-medium text-accent hover:underline"
             >
               + {t.addQuota}
@@ -360,21 +362,32 @@ function ClientFormModal({
           </div>
           <div className="space-y-2">
             {quotas.map((q, idx) => (
-              <div key={idx} className="flex gap-2">
+              <div key={idx} className="flex items-center gap-2">
                 <input
+                  type="number"
+                  min={1}
+                  max={3650}
                   className="input font-mono"
-                  placeholder="10GB"
-                  value={q.limit}
+                  placeholder="Days (e.g. 1)"
+                  value={q.days}
                   onChange={(e) =>
-                    setQuotas(quotas.map((x, i) => (i === idx ? { ...x, limit: e.target.value } : x)))
+                    setQuotas(
+                      quotas.map((x, i) => (i === idx ? { ...x, days: Number(e.target.value) } : x)),
+                    )
                   }
                 />
                 <input
+                  type="number"
+                  min={1}
                   className="input font-mono"
-                  placeholder="24h"
-                  value={q.interval}
+                  placeholder="MB (e.g. 1024)"
+                  value={q.megabytes}
                   onChange={(e) =>
-                    setQuotas(quotas.map((x, i) => (i === idx ? { ...x, interval: e.target.value } : x)))
+                    setQuotas(
+                      quotas.map((x, i) =>
+                        i === idx ? { ...x, megabytes: Number(e.target.value) } : x,
+                      ),
+                    )
                   }
                 />
                 <button

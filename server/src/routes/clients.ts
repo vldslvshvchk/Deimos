@@ -17,14 +17,8 @@ export const clientsRouter = Router();
 clientsRouter.use(requireAuth);
 
 const quotaSchema = z.object({
-  limit: z
-    .string()
-    .trim()
-    .regex(/^\d+(B|KB|MB|GB|TB)$/i, 'Example: 10GB or 500MB'),
-  interval: z
-    .string()
-    .trim()
-    .regex(/^\d+(m|h|d)$/i, 'Example: 24h or 720h'),
+  days: z.number().int().min(1).max(3650),
+  megabytes: z.number().int().min(1).max(100_000_000),
 });
 
 const createClientSchema = z.object({
@@ -34,7 +28,7 @@ const createClientSchema = z.object({
     .trim()
     .regex(/^[a-zA-Z0-9._-]{3,48}$/)
     .optional(),
-  password: z.string().min(8).max(128).optional(),
+  password: z.string().min(8).max(64).optional(),
   presetId: z.number().int().positive().optional(),
   enabled: z.boolean().optional(),
   expiresAt: z.string().datetime().nullable().optional(),

@@ -22,8 +22,8 @@ export function buildServerConfig(preset: PresetRecord, clients: ClientRecord[])
     };
     if (c.quotas.length > 0) {
       entry.quotas = c.quotas.map((q) => ({
-        limit: q.limit,
-        interval: q.interval,
+        days: q.days,
+        megabytes: q.megabytes,
       }));
     }
     return entry;
@@ -179,6 +179,7 @@ export function buildMihomoYaml(
       lines.push(`    port: ${b.port}`);
     }
     lines.push(`    transport: ${b.protocol}`);
+    lines.push(`    udp: true`);
     lines.push(`    username: ${safeYaml(client.username)}`);
     lines.push(`    password: ${safeYaml(client.password)}`);
     lines.push(`    multiplexing: ${preset.multiplexing}`);

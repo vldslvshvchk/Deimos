@@ -419,7 +419,7 @@ function PresetFormModal({
             <input
               type="number"
               className="input font-mono"
-              min={1200}
+              min={1280}
               max={1500}
               value={mtu}
               onChange={(e) => setMtu(Number(e.target.value))}
@@ -670,6 +670,7 @@ function DiagnosticsModal({
   const [data, setData] = useState<{
     metrics: { rawText: string } | null;
     usersText: string | null;
+    quotasText: string | null;
     connectionsText: string | null;
     configText: string | null;
   } | null>(null);
@@ -678,6 +679,7 @@ function DiagnosticsModal({
     api<{
       metrics: { rawText: string } | null;
       usersText: string | null;
+      quotasText: string | null;
       connectionsText: string | null;
       configText: string | null;
     }>(`/api/presets/${preset.id}/diagnostics`)
@@ -693,6 +695,7 @@ function DiagnosticsModal({
         <div className="space-y-4">
           <DiagBlock title="mita get metrics" text={data.metrics?.rawText} empty={t.noData} />
           <DiagBlock title="mita get users" text={data.usersText} empty={t.noData} />
+          <DiagBlock title="mita get quotas" text={data.quotasText} empty={t.noData} />
           <DiagBlock title="mita get connections" text={data.connectionsText} empty={t.noData} />
           <DiagBlock title="server config.json" text={data.configText} empty={t.noData} />
         </div>

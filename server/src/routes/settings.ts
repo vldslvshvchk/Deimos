@@ -35,8 +35,8 @@ settingsRouter.get('/', async (_req, res) => {
 });
 
 const quotaSchema = z.object({
-  limit: z.string().trim().regex(/^\d+(B|KB|MB|GB|TB)$/i),
-  interval: z.string().trim().regex(/^\d+(m|h|d)$/i),
+  days: z.number().int().min(1).max(3650),
+  megabytes: z.number().int().min(1).max(100_000_000),
 });
 
 const patchSchema = z.object({

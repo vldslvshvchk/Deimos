@@ -3,6 +3,22 @@
 Все заметные изменения в **Deimos** фиксируются в этом файле.
 Проект придерживается [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [1.4.0] - 2026-12-24
+
+### Fixed
+- **Критическое исправление квот `mita` (`users[].quotas`):** формат приведён к реальной схеме `enfein/mieru` v3.41.0 (`{ days: number, megabytes: number }`) вместо `{ limit, interval }`. Добавлена автоматическая миграция старого формата в `db/index.ts`.
+- **Исправлена валидация `trafficPattern`, `mtu` и `password`** по исходникам `enfein/mieru` v3.41.0:
+  - `tcpFragment.target`: `TCP_FRAGMENT_TARGET_FIRST_WRITE` | `TCP_FRAGMENT_TARGET_SESSION` (убран несуществующий `ALL_WRITES`);
+  - `tcpFragment.maxSleepMs`: `0..100`, `minLen/maxLen`: `0..1024`, `maxFragments`: `0` или `2..16`;
+  - `nonce.minLen/maxLen`: `0..12`;
+  - `lowEntropy.mode`: добавлены `LOW_ENTROPY_MODE_40` и `LOW_ENTROPY_MODE_48`;
+  - `mtu`: минимум поднят с `1200` до `1280` (реальный минимум `mita`);
+  - `client.password`: максимум `64` байта (реальный лимит `mita`).
+- **Mihomo / Clash Meta:** добавлен `udp: true` в генерируемый YAML, чтобы работали SOCKS5 UDP Associate запросы.
+
+### Added
+- **`mita get quotas`** в окне диагностики пресета (`PresetsView`).
+
 ## [1.3.2] - 2026-12-24
 
 ### Fixed

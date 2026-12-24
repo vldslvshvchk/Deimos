@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { getDb, getDefaultPreset, getPresetById, listPresets } from '../db/index.js';
 import { mitaManager } from '../mita/manager.js';
-import { fetchMitaConnectionsText, fetchMitaUsersText } from '../mita/stats.js';
+import { fetchMitaConnectionsText, fetchMitaQuotasText, fetchMitaUsersText } from '../mita/stats.js';
 import { requireAuth } from '../services/auth.js';
 
 export const presetsRouter = Router();
@@ -37,11 +37,15 @@ const trafficPatternSchema = z
     tcpFragment: z
       .object({
         enable: z.boolean().optional(),
-        maxSleepMs: z.number().int().min(0).max(1000).optional(),
-        target: z.enum(['TCP_FRAGMENT_TARGET_FIRST_WRITE', 'TCP_FRAGMENT_TARGET_ALL_WRITES']).optional(),
-        minLen: z.number().int().min(1).max(1500).optional(),
-        maxLen: z.number().int().min(1).max(1500).optional(),
-        maxFragments: z.number().int().min(1).max(16).optional(),
+        maxSleepMs: z.number().int().min(0).max(100).optional(),
+        target: z.enum(['TCP_FRAGMENT_TARGET_FIRST_WRITE', 'TCP_FRAGMENT_TARGET_SESSION']).optional(),
+        minLen: z.number().int().min(0).max(1024).optional(),
+        maxLen: z.number().int().min(0).max(1024).optional(),
+        maxFragments: z
+          .number()
+          .int()
+          .refine((v) => v === 0 || (v >= 2 && v <= 16), 'Must be 0 or 2..16')
+          .optional(),
       })
       .optional(),
     nonce: z
@@ -55,8 +59,8 @@ const trafficPatternSchema = z
           ])
           .optional(),
         applyToAllUDPPacket: z.boolean().optional(),
-        minLen: z.number().int().min(0).max(64).optional(),
-        maxLen: z.number().int().min(0).max(64).optional(),
+        minLen: z.number().int().min(0).max(12).optional(),
+        maxLen: z.number().int().min(0).max(12).optional(),
         customHexStrings: z.array(z.string().regex(/^[0-9a-fA-F]+$/)).optional(),
       })
       .optional(),
@@ -68,7 +72,15 @@ const trafficPatternSchema = z
       .optional(),
     lowEntropy: z
       .object({
-        mode: z.enum(['LOW_ENTROPY_MODE_OFF', 'LOW_ENTROPY_MODE_32', 'LOW_ENTROPY_MODE_56']).optional(),
+        mode: z
+          .enum([
+            'LOW_ENTROPY_MODE_OFF',
+            'LOW_ENTROPY_MODE_32',
+            'LOW_ENTROPY_MODE_40',
+            'LOW_ENTROPY_MODE_48',
+            'LOW_ENTROPY_MODE_56',
+          ])
+          .optional(),
         maskRotation: z.string().optional(),
       })
       .optional(),
@@ -87,7 +99,7 @@ const presetSchema = z.object({
   enabled: z.boolean().optional(),
   isDefault: z.boolean().optional(),
   portBindings: z.array(portBindingSchema).min(1).max(16),
-  mtu: z.number().int().min(1200).max(1500).optional(),
+  mtu: z.number().int().min(1280).max(1500).optional(),
   multiplexing: z
     .enum(['MULTIPLEXING_OFF', 'MULTIPLEXING_LOW', 'MULTIPLEXING_MIDDLE', 'MULTIPLEXING_HIGH'])
     .optional(),
@@ -358,11 +370,12 @@ presetsRouter.get('/:id/diagnostics', async (req, res) => {
     return;
   }
   const status = mitaManager.getStatus(id);
-  const [metrics, usersText, connectionsText, configText] = await Promise.all([
+  const [metrics, usersText, quotasText, connectionsText, configText] = await Promise.all([
     mitaManager.getPresetMetrics(id),
     status.state === 'running' ? fetchMitaUsersText(status.udsPath) : Promise.resolve(null),
+    status.state === 'running' ? fetchMitaQuotasText(status.udsPath) : Promise.resolve(null),
     status.state === 'running' ? fetchMitaConnectionsText(status.udsPath) : Promise.resolve(null),
     mitaManager.getPresetConfigText(id),
   ]);
-  res.json({ status, metrics, usersText, connectionsText, configText });
+  res.json({ status, metrics, usersText, quotasText, connectionsText, configText });
 });

@@ -89,7 +89,9 @@ export function SettingsView({
         method: 'PATCH',
         body: JSON.stringify({
           defaultClientExpiryDays: Math.max(0, Number(defaultExpiryDays) || 0),
-          defaultClientQuotas: defaultQuotas.filter((q) => q.limit.trim() && q.interval.trim()),
+          defaultClientQuotas: defaultQuotas
+            .filter((q) => Number(q.days) > 0 && Number(q.megabytes) > 0)
+            .map((q) => ({ days: Math.round(Number(q.days)), megabytes: Math.round(Number(q.megabytes)) })),
         }),
       });
       setMsg(t.save + ' OK');
@@ -525,11 +527,11 @@ export function SettingsView({
             </div>
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label className="label mb-0">{t.quotas}</label>
+                <label className="label mb-0">{t.quotas} (days / MB)</label>
                 <button
                   type="button"
                   onClick={() =>
-                    setDefaultQuotas([...defaultQuotas, { limit: '50GB', interval: '720h' }])
+                    setDefaultQuotas([...defaultQuotas, { days: 30, megabytes: 51200 }])
                   }
                   className="text-xs font-medium text-accent hover:underline"
                 >
@@ -540,25 +542,30 @@ export function SettingsView({
                 {defaultQuotas.map((q, idx) => (
                   <div key={idx} className="flex gap-2">
                     <input
+                      type="number"
+                      min={1}
+                      max={3650}
                       className="input font-mono"
-                      placeholder="50GB"
-                      value={q.limit}
+                      placeholder="Days (e.g. 30)"
+                      value={q.days}
                       onChange={(e) =>
                         setDefaultQuotas(
                           defaultQuotas.map((x, i) =>
-                            i === idx ? { ...x, limit: e.target.value } : x,
+                            i === idx ? { ...x, days: Number(e.target.value) } : x,
                           ),
                         )
                       }
                     />
                     <input
+                      type="number"
+                      min={1}
                       className="input font-mono"
-                      placeholder="720h"
-                      value={q.interval}
+                      placeholder="MB (e.g. 51200)"
+                      value={q.megabytes}
                       onChange={(e) =>
                         setDefaultQuotas(
                           defaultQuotas.map((x, i) =>
-                            i === idx ? { ...x, interval: e.target.value } : x,
+                            i === idx ? { ...x, megabytes: Number(e.target.value) } : x,
                           ),
                         )
                       }
