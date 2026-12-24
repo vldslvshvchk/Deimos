@@ -1,6 +1,6 @@
 {
   "name": "deimos",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Self-hosted Mieru proxy server management panel with multi-preset mita supervision, client exports, and one-line installers.",
   "private": true,
   "scripts": {

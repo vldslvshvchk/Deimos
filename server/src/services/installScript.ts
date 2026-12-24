@@ -73,6 +73,11 @@ ${clientJson}
 DEIMOS_EOF
 chmod 600 "$CONFIG_FILE"
 
+cat > "$INSTALL_DIR/uninstall.sh" << 'UNINSTALL_EOF'
+${buildUninstallScript().trimEnd()}
+UNINSTALL_EOF
+chmod 755 "$INSTALL_DIR/uninstall.sh"
+
 if [ -f /etc/openwrt_release ] && command -v uci >/dev/null 2>&1; then
   echo "[Deimos] Detected OpenWrt/ImmortalWrt — configuring procd service..."
   cat > /etc/init.d/deimos-mieru << 'OPENWRT_EOF'
@@ -138,6 +143,7 @@ echo "[Deimos] Installed successfully!"
 echo "  SOCKS5 proxy: 127.0.0.1:\${SOCKS_PORT}"
 echo "  HTTP proxy:   127.0.0.1:\${HTTP_PORT}"
 echo "  Config file:  \${CONFIG_FILE}"
+echo "  Uninstall:    \${INSTALL_DIR}/uninstall.sh"
 echo "  Share link:   ${shareLink}"
 `;
 }

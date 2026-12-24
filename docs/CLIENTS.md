@@ -43,4 +43,5 @@ mieru start
 Скрипт:
 - автоматически определяет платформу: Linux (`systemd`), OpenWrt/ImmortalWrt (`procd`) или Keenetic/Netcraze (`Entware`);
 - для `amd64` и `arm64` скачивает официальный релиз `mieru` с GitHub;
+- сохраняет локальный скрипт удаления **`/opt/deimos-client/uninstall.sh`** (как `phobos-uninstall.sh` в Phobos — достаточно запустить его в любой момент без обращения к панели);
 - для роутерных архитектур (`mips`, `mipsel`, `armv7`) официального tarball в релизах `enfein/mieru` нет — скрипт выводит инструкцию по кросс-компиляции на Go или импорту ссылки в Mihomo/OpenClash/PassWall.
