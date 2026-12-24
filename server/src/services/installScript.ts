@@ -11,6 +11,7 @@ export function buildInstallScript(
   const shareLink = buildMierusLink(preset, client, publicHost);
   const version = env.mieruVersion;
   const safeName = `${preset.name}-${client.name}`.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const ifaceDesc = `Deimos-${safeName}`.slice(0, 60);
 
   return `#!/bin/sh
 # Deimos Mieru client installer — client: ${safeName}
@@ -23,6 +24,7 @@ CONFIG_FILE="$INSTALL_DIR/client.json"
 BIN_PATH="$INSTALL_DIR/mieru"
 SOCKS_PORT="${preset.clientSocks5Port}"
 HTTP_PORT="${preset.clientHttpProxyPort}"
+KEENETIC_DESC="${ifaceDesc}"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "[Deimos] Please run as root." >&2
@@ -85,6 +87,8 @@ UNINSTALL_EOF
 chmod 755 "$INSTALL_DIR/uninstall.sh"
 
 SERVICE_HINT=""
+KEENETIC_IFACE=""
+
 if [ -f /etc/openwrt_release ] && command -v uci >/dev/null 2>&1; then
   echo "[Deimos] Detected OpenWrt/ImmortalWrt — configuring procd service..."
   cat > /etc/init.d/deimos-mieru << 'OPENWRT_EOF'
@@ -165,6 +169,75 @@ ENTWARE_EOF
   chmod +x /opt/etc/init.d/S99deimos-mieru
   /opt/etc/init.d/S99deimos-mieru restart
   SERVICE_HINT="/opt/etc/init.d/S99deimos-mieru {start|stop|restart|status}"
+
+  # Automatically configure Keenetic ProxyN interface via ndmc (same approach as PhobosWG)
+  ndmc_strip() {
+    tr -d '\\033' | sed -e 's/\\[K//g' -e 's/\\r//g'
+  }
+  ndmc_iface_desc() {
+    ndmc -c "show interface $1" 2>/dev/null | ndmc_strip \\
+      | sed -n 's/^[[:space:]]*description:[[:space:]]*//p' | head -n 1
+  }
+  ndmc_iface_exists() {
+    ndmc -c "show interface $1" >/dev/null 2>&1
+  }
+  configure_keenetic_proxy() {
+    OLD_DESC=""
+    if [ -f "$INSTALL_DIR/keenetic-interface" ]; then
+      OLD_IFACE="$(cat "$INSTALL_DIR/keenetic-interface" 2>/dev/null || true)"
+      if [ -n "$OLD_IFACE" ]; then
+        OLD_DESC="$(ndmc_iface_desc "$OLD_IFACE")"
+        case "$OLD_DESC" in
+          Deimos-*)
+            echo "[Deimos] Removing previous Keenetic interface $OLD_IFACE ($OLD_DESC)..."
+            ndmc -c "no interface $OLD_IFACE" >/dev/null 2>&1 || true
+            ;;
+        esac
+      fi
+    fi
+
+    for i in 0 1 2 3 4 5 6 7 8 9; do
+      DESC="$(ndmc_iface_desc "Proxy$i")"
+      if [ "$DESC" = "$KEENETIC_DESC" ]; then
+        echo "[Deimos] Removing existing Keenetic interface Proxy$i ($DESC)..."
+        ndmc -c "no interface Proxy$i" >/dev/null 2>&1 || true
+      fi
+    done
+
+    TARGET=""
+    for i in 0 1 2 3 4 5 6 7 8 9; do
+      if ! ndmc_iface_exists "Proxy$i"; then
+        TARGET="Proxy$i"
+        break
+      fi
+    done
+
+    if [ -z "$TARGET" ]; then
+      echo "[Deimos] Warning: no free Proxy0-Proxy9 interface found; configure manually." >&2
+      return 1
+    fi
+
+    echo "[Deimos] Creating Keenetic interface $TARGET ($KEENETIC_DESC)..."
+    ndmc -c "interface $TARGET" >/dev/null && \\
+    ndmc -c "interface $TARGET description $KEENETIC_DESC" >/dev/null && \\
+    ndmc -c "interface $TARGET proxy protocol socks5" >/dev/null && \\
+    ndmc -c "interface $TARGET proxy socks5-udp" >/dev/null && \\
+    ndmc -c "interface $TARGET proxy upstream 127.0.0.1 $SOCKS_PORT" >/dev/null && \\
+    ndmc -c "interface $TARGET no ip name-servers" >/dev/null && \\
+    ndmc -c "interface $TARGET no ipv6 name-servers" >/dev/null && \\
+    ndmc -c "interface $TARGET up" >/dev/null && \\
+    ndmc -c "interface $TARGET ip global 1" >/dev/null && \\
+    ndmc -c "system configuration save" >/dev/null || return 1
+
+    echo "$TARGET" > "$INSTALL_DIR/keenetic-interface"
+    KEENETIC_IFACE="$TARGET"
+    echo "[Deimos] Keenetic interface $TARGET created and saved!"
+    return 0
+  }
+
+  if ! configure_keenetic_proxy; then
+    echo "[Deimos] Auto-configuration via ndmc failed. You can add SOCKS5 127.0.0.1:$SOCKS_PORT manually in Keenetic UI." >&2
+  fi
 elif command -v systemctl >/dev/null 2>&1; then
   echo "[Deimos] Detected systemd — configuring deimos-mieru.service..."
   cat > /etc/systemd/system/deimos-mieru.service << 'SYSTEMD_EOF'
@@ -195,6 +268,9 @@ echo ""
 echo "[Deimos] Installed successfully!"
 echo "  SOCKS5 proxy: 127.0.0.1:\${SOCKS_PORT}"
 echo "  HTTP proxy:   127.0.0.1:\${HTTP_PORT}"
+if [ -n "$KEENETIC_IFACE" ]; then
+  echo "  Keenetic:     \${KEENETIC_IFACE} (\${KEENETIC_DESC})"
+fi
 echo "  Binary:       \${BIN_PATH}"
 echo "  Config file:  \${CONFIG_FILE}"
 if [ -n "$SERVICE_HINT" ]; then
@@ -211,6 +287,29 @@ set -eu
 if [ "$(id -u)" -ne 0 ]; then
   echo "[Deimos] Please run as root." >&2
   exit 1
+fi
+
+if command -v ndmc >/dev/null 2>&1; then
+  REMOVED_IFACE=0
+  if [ -f /opt/deimos-client/keenetic-interface ]; then
+    IFACE="$(cat /opt/deimos-client/keenetic-interface 2>/dev/null || true)"
+    if [ -n "$IFACE" ]; then
+      echo "[Deimos] Removing Keenetic interface $IFACE..."
+      ndmc -c "no interface $IFACE" >/dev/null 2>&1 && REMOVED_IFACE=1 || true
+    fi
+  fi
+  for i in 0 1 2 3 4 5 6 7 8 9; do
+    DESC="$(ndmc -c "show interface Proxy$i" 2>/dev/null | tr -d '\\033' | sed -e 's/\\[K//g' -e 's/\\r//g' | sed -n 's/^[[:space:]]*description:[[:space:]]*//p' | head -n 1)"
+    case "$DESC" in
+      Deimos-*)
+        echo "[Deimos] Removing Keenetic interface Proxy$i ($DESC)..."
+        ndmc -c "no interface Proxy$i" >/dev/null 2>&1 && REMOVED_IFACE=1 || true
+        ;;
+    esac
+  done
+  if [ "$REMOVED_IFACE" -eq 1 ]; then
+    ndmc -c "system configuration save" >/dev/null 2>&1 || true
+  fi
 fi
 
 if command -v systemctl >/dev/null 2>&1 && [ -f /etc/systemd/system/deimos-mieru.service ]; then
