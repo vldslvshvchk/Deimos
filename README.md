@@ -64,6 +64,7 @@ curl -fsSL https://raw.githubusercontent.com/vldslvshvchk/Deimos/main/destroy.sh
 
 - [Архитектура Deimos](docs/ARCHITECTURE.md)
 - [Подключение клиентов](docs/CLIENTS.md)
+- [История изменений](CHANGELOG.md)
 
 ## Локальная разработка
 
@@ -75,6 +76,19 @@ npm --prefix web install
 npm run typecheck
 npm run build
 ```
+
+## Благодарности
+
+Deimos написан с нуля и не связан официально с указанными ниже проектами, но во многом опирается на их работу и идеи:
+
+- **[enfein/mieru](https://github.com/enfein/mieru)** — за протокол Mieru, клиент `mieru` и серверный демон `mita` (GPL-3.0). В контейнере `mita` запускается как отдельный процесс и не линкуется с кодом панели.
+- **[Ground-Zerro/Phobos](https://github.com/Ground-Zerro/Phobos)** (PhobosWG) — за вдохновение архитектурой единого Docker-контейнера, пресетами, подходом к горячему переключению HTTP/HTTPS (`panelServer`), монтированию TLS-каталогов и удобными скриптами `deploy.sh` / `destroy.sh`.
+- **[wg-easy/wg-easy](https://github.com/wg-easy/wg-easy)** © Emile Nijssen — за проект, от которого берёт начало PhobosWG.
+- **[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)**, **[KaringX/karing](https://github.com/KaringX/karing)**, **[dyhkwong/Exclave](https://github.com/dyhkwong/Exclave)** и **[xchacha20-poly1305/husi](https://github.com/xchacha20-poly1305/husi)** — за поддержку протокола Mieru в клиентских приложениях.
+
+## Лицензия
+
+MIT, см. [LICENSE](LICENSE). Бинарник `mita` распространяется отдельно под лицензией GPL-3.0.
 
 ---
 
@@ -104,6 +118,15 @@ The installer installs Docker if missing, picks a random free panel port (`20000
 curl -fsSL https://raw.githubusercontent.com/vldslvshvchk/Deimos/main/destroy.sh | sudo bash
 ```
 
+## Acknowledgments
+
+Deimos is written from scratch and is not officially affiliated with the projects below, but gratefully builds upon their work and ideas:
+
+- **[enfein/mieru](https://github.com/enfein/mieru)** — for the Mieru protocol, `mieru` client, and `mita` server daemon (GPL-3.0). `mita` runs as a separate process inside the container and is not linked into the panel.
+- **[Ground-Zerro/Phobos](https://github.com/Ground-Zerro/Phobos)** (PhobosWG) — for inspiring the single-container panel layout, presets, first-byte HTTP/HTTPS switcher (`panelServer`), host TLS bind-mounts, and `deploy.sh` / `destroy.sh` UX.
+- **[wg-easy/wg-easy](https://github.com/wg-easy/wg-easy)** © Emile Nijssen — the upstream project PhobosWG evolved from.
+- **[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)**, **[KaringX/karing](https://github.com/KaringX/karing)**, **[dyhkwong/Exclave](https://github.com/dyhkwong/Exclave)**, and **[xchacha20-poly1305/husi](https://github.com/xchacha20-poly1305/husi)** — for Mieru protocol support in client apps.
+
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE). The `mita` binary is distributed separately under GPL-3.0.
