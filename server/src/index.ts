@@ -18,6 +18,7 @@ import { PanelServer } from './services/panelServer.js';
 import {
   checkWatchedTlsRenewal,
   loadTlsPair,
+  recommendTlsHost,
   renewExpiringSelfSignedIfNeeded,
 } from './services/tls.js';
 
@@ -93,7 +94,9 @@ async function main() {
     }
   }
 
-  const panelServer = new PanelServer(app, initialTls);
+  const panelServer = new PanelServer(app, initialTls, (certPem, hostHeader) =>
+    recommendTlsHost(certPem, hostHeader, getSettings().publicHost),
+  );
   activePanelServer = panelServer;
 
   // Periodic housekeeping: expire sessions/tokens, reconcile expired clients, check TLS watcher

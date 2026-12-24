@@ -42,23 +42,31 @@ export function SetupWizard({ t, lang, onChangeLang, defaultHost = '', onDone }:
     setError('');
     setBusy(true);
     try {
-      const res = await api<{ ok: boolean; tlsEnabled: boolean }>('/api/auth/setup', {
-        method: 'POST',
-        body: JSON.stringify({
-          username,
-          password,
-          publicHost,
-          defaultLang: lang,
-          portRange,
-          protocol,
-          tlsMode,
-          ...(tlsMode === 'custom' ? { certPem, keyPem } : {}),
-          ...(tlsMode === 'custom-path' ? { certPath, keyPath } : {}),
-        }),
-      });
-      if (res.tlsEnabled && window.location.protocol === 'http:') {
-        window.location.href = window.location.href.replace(/^http:/, 'https:');
-        return;
+      const res = await api<{ ok: boolean; tlsEnabled: boolean; recommendedHost?: string | null }>(
+        '/api/auth/setup',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            username,
+            password,
+            publicHost,
+            defaultLang: lang,
+            portRange,
+            protocol,
+            tlsMode,
+            ...(tlsMode === 'custom' ? { certPem, keyPem } : {}),
+            ...(tlsMode === 'custom-path' ? { certPath, keyPath } : {}),
+          }),
+        },
+      );
+      if (res.tlsEnabled) {
+        const targetHost = res.recommendedHost || window.location.hostname;
+        const portPart = window.location.port ? `:${window.location.port}` : '';
+        const targetUrl = `https://${targetHost}${portPart}/`;
+        if (window.location.protocol === 'http:' || targetHost !== window.location.hostname) {
+          window.location.href = targetUrl;
+          return;
+        }
       }
       onDone();
     } catch (err) {

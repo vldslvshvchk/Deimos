@@ -174,7 +174,12 @@ export function SettingsView({
             : tlsMode === 'self-signed'
               ? { mode: 'self-signed', commonName: publicHost || 'deimos.local' }
               : { mode: 'off' };
-      const res = await api<{ ok: boolean; hotReloaded: boolean; tlsInfo: TlsCertInfo }>('/api/settings/tls', {
+      const res = await api<{
+        ok: boolean;
+        hotReloaded: boolean;
+        recommendedHost?: string | null;
+        tlsInfo: TlsCertInfo;
+      }>('/api/settings/tls', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
@@ -183,8 +188,12 @@ export function SettingsView({
       setKeyPem('');
       setMsg('TLS updated (hot-reloaded)');
       await load();
-      if (tlsMode !== 'off' && window.location.protocol === 'http:') {
-        window.location.href = window.location.href.replace(/^http:/, 'https:');
+      if (tlsMode !== 'off') {
+        const targetHost = res.recommendedHost || window.location.hostname;
+        const portPart = window.location.port ? `:${window.location.port}` : '';
+        if (window.location.protocol === 'http:' || targetHost !== window.location.hostname) {
+          window.location.href = `https://${targetHost}${portPart}${window.location.pathname}`;
+        }
       } else if (tlsMode === 'off' && window.location.protocol === 'https:') {
         window.location.href = window.location.href.replace(/^https:/, 'http:');
       }

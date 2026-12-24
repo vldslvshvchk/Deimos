@@ -12,6 +12,7 @@ import {
   generateSelfSignedCert,
   getActiveTlsInfo,
   importTlsFromPath,
+  recommendTlsHost,
   removeTlsFiles,
   saveCustomTls,
 } from '../services/tls.js';
@@ -105,6 +106,7 @@ settingsRouter.post('/tls', async (req, res) => {
   }
 
   try {
+    let appliedPair = null;
     if (parsed.data.mode === 'off') {
       await removeTlsFiles();
       updateSettings({ tlsEnabled: false, tlsMode: 'off', tlsCertPath: '', tlsKeyPath: '' });
@@ -112,26 +114,36 @@ settingsRouter.post('/tls', async (req, res) => {
     } else if (parsed.data.mode === 'self-signed') {
       const settings = getSettings();
       const cn = parsed.data.commonName || settings.publicHost || 'deimos.local';
-      const pair = await generateSelfSignedCert(cn, settings.publicHost ? [settings.publicHost] : []);
+      appliedPair = await generateSelfSignedCert(cn, settings.publicHost ? [settings.publicHost] : []);
       updateSettings({ tlsEnabled: true, tlsMode: 'self-signed', tlsCertPath: '', tlsKeyPath: '' });
-      activePanelServer?.applyTls(pair);
+      activePanelServer?.applyTls(appliedPair);
     } else if (parsed.data.mode === 'custom') {
-      const pair = await saveCustomTls(parsed.data.certPem, parsed.data.keyPem);
+      appliedPair = await saveCustomTls(parsed.data.certPem, parsed.data.keyPem);
       updateSettings({ tlsEnabled: true, tlsMode: 'custom', tlsCertPath: '', tlsKeyPath: '' });
-      activePanelServer?.applyTls(pair);
+      activePanelServer?.applyTls(appliedPair);
     } else {
-      const pair = await importTlsFromPath(parsed.data.certPath, parsed.data.keyPath);
+      appliedPair = await importTlsFromPath(parsed.data.certPath, parsed.data.keyPath);
       updateSettings({
         tlsEnabled: true,
         tlsMode: 'custom-path',
         tlsCertPath: parsed.data.certPath,
         tlsKeyPath: parsed.data.keyPath,
       });
-      activePanelServer?.applyTls(pair);
+      activePanelServer?.applyTls(appliedPair);
     }
 
     const tlsInfo = await getActiveTlsInfo();
-    res.json({ ok: true, restartRequired: false, hotReloaded: true, tlsInfo, settings: getSettings() });
+    const recommendedHost = appliedPair
+      ? recommendTlsHost(appliedPair.cert, req.headers.host, getSettings().publicHost)
+      : null;
+    res.json({
+      ok: true,
+      restartRequired: false,
+      hotReloaded: true,
+      recommendedHost,
+      tlsInfo,
+      settings: getSettings(),
+    });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
   }

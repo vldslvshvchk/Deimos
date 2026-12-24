@@ -91,6 +91,39 @@ export async function loadTlsPair(): Promise<TlsPair | null> {
   }
 }
 
+export function recommendTlsHost(certPem: Buffer | string, currentHostHeader?: string, publicHost?: string): string | null {
+  try {
+    const cert = new X509Certificate(certPem);
+    const currentHost = (currentHostHeader || '').replace(/^\[|\]$/g, '').replace(/:\d+$/, '').trim();
+
+    // If current host already matches the certificate, keep it
+    if (currentHost && cert.checkHost(currentHost)) {
+      return currentHost;
+    }
+
+    // Prefer configured publicHost if the certificate matches it
+    const candidate = (publicHost || '').trim();
+    if (candidate && cert.checkHost(candidate)) {
+      return candidate;
+    }
+
+    // Fallback to the first concrete DNS SAN (ignoring localhost and wildcards)
+    const san = cert.subjectAltName || '';
+    for (const part of san.split(',')) {
+      const trimmed = part.trim();
+      if (trimmed.startsWith('DNS:')) {
+        const dns = trimmed.slice(4).trim();
+        if (dns && dns !== 'localhost' && !dns.startsWith('*.')) {
+          return dns;
+        }
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getActiveTlsInfo(): Promise<TlsCertInfo> {
   const settings = getSettings();
   const base: TlsCertInfo = {

@@ -30,6 +30,7 @@ import {
 import {
   generateSelfSignedCert,
   importTlsFromPath,
+  recommendTlsHost,
   saveCustomTls,
 } from '../services/tls.js';
 import { activePanelServer } from '../index.js';
@@ -191,8 +192,16 @@ authRouter.post('/setup', async (req, res) => {
 
   const session = createSession(1, true, req);
   setSessionCookie(req, res, session.token);
+  const recommendedHost = appliedTlsPair
+    ? recommendTlsHost(appliedTlsPair.cert, req.headers.host, publicHost || getSettings().publicHost)
+    : null;
   log.info(`Initial setup completed by admin "${username}" (tls=${nextTlsMode})`);
-  res.json({ ok: true, tlsEnabled: nextTlsMode !== 'off', user: { username, totpEnabled: false } });
+  res.json({
+    ok: true,
+    tlsEnabled: nextTlsMode !== 'off',
+    recommendedHost,
+    user: { username, totpEnabled: false },
+  });
 });
 
 const loginSchema = z.object({

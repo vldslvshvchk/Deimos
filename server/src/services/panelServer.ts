@@ -20,10 +20,17 @@ export class PanelServer {
   private readonly plainServer: http.Server;
   private secureServer: https.Server | null = null;
   private tlsEnabled = false;
+  private certPem: Buffer | null = null;
+  private readonly resolveRedirectHost?: (certPem: Buffer, currentHostHeader: string | undefined) => string | null;
   readonly netServer: net.Server;
 
-  constructor(handler: RequestListener, initialTls: TlsPair | null) {
+  constructor(
+    handler: RequestListener,
+    initialTls: TlsPair | null,
+    resolveRedirectHost?: (certPem: Buffer, currentHostHeader: string | undefined) => string | null,
+  ) {
     this.plainHandler = handler;
+    this.resolveRedirectHost = resolveRedirectHost;
     this.plainServer = http.createServer(handler);
     this.redirectServer = http.createServer((req: IncomingMessage, res: ServerResponse) => {
       // Keep /healthz reachable over plain HTTP for Docker healthchecks
@@ -36,11 +43,20 @@ export class PanelServer {
         res.writeHead(400).end();
         return;
       }
-      res.writeHead(308, { location: `https://${host}${req.url || '/'}` }).end();
+      let targetHost = host;
+      if (this.certPem && this.resolveRedirectHost) {
+        const recommended = this.resolveRedirectHost(this.certPem, host);
+        if (recommended) {
+          const portMatch = host.match(/:(\d+)$/);
+          targetHost = portMatch ? `${recommended}:${portMatch[1]}` : recommended;
+        }
+      }
+      res.writeHead(308, { location: `https://${targetHost}${req.url || '/'}` }).end();
     });
 
     if (initialTls) {
       this.secureServer = https.createServer({ cert: initialTls.cert, key: initialTls.key }, handler);
+      this.certPem = initialTls.cert;
       this.tlsEnabled = true;
     }
 
@@ -76,10 +92,12 @@ export class PanelServer {
     if (!pair) {
       this.tlsEnabled = false;
       this.secureServer = null;
+      this.certPem = null;
       log.info('TLS disabled — serving HTTP (hot-switched)');
       return;
     }
 
+    this.certPem = pair.cert;
     if (this.secureServer) {
       this.secureServer.setSecureContext({ cert: pair.cert, key: pair.key });
       this.tlsEnabled = true;
