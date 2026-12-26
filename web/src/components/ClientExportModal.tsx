@@ -110,7 +110,7 @@ export function ClientExportModal({
             className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
               tab === item.id
                 ? 'bg-accent text-white'
-                : 'bg-elevated text-slate-300 hover:bg-slate-800'
+                : 'bg-elevated text-slate-700 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800'
             }`}
           >
             {item.label}
@@ -119,13 +119,13 @@ export function ClientExportModal({
       </div>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+        <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
           {error}
         </div>
       )}
 
       {!data ? (
-        <p className="py-8 text-center text-sm text-slate-400">{t.loading}</p>
+        <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.loading}</p>
       ) : (
         <>
           {tab === 'link' && (
@@ -135,7 +135,7 @@ export function ClientExportModal({
                 <div className="w-full flex-1 space-y-3">
                   <div>
                     <p className="label">{t.simpleMieruLink}</p>
-                    <p className="mb-1.5 text-xs text-slate-400">
+                    <p className="mb-1.5 text-xs text-slate-500 dark:text-slate-400">
                       awg-manager · Karing · Exclave · husi (+ mieru plugin)
                     </p>
                     <textarea
@@ -159,8 +159,8 @@ export function ClientExportModal({
               {data.mieruLink && (
                 <div className="border-t border-line pt-4">
                   <p className="label">{t.fullMieruLink}</p>
-                  <p className="mb-1.5 text-xs text-slate-400">
-                    <code className="text-slate-200">mieru import config</code> · awg-manager · Karing · Exclave
+                  <p className="mb-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    <code className="text-slate-800 dark:text-slate-200">mieru import config</code> · awg-manager · Karing · Exclave
                   </p>
                   <textarea
                     readOnly
@@ -183,7 +183,7 @@ export function ClientExportModal({
 
           {tab === 'sub' && (
             <div className="space-y-4">
-              <p className="text-sm text-slate-400">{t.subHint}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t.subHint}</p>
 
               <div className="flex flex-wrap gap-2">
                 {(['mierus', 'mieru', 'singbox', 'mihomo', 'json'] as const).map((fmt) => (
@@ -194,7 +194,7 @@ export function ClientExportModal({
                     className={`rounded-lg border px-2.5 py-1 text-xs font-medium uppercase transition ${
                       subFormat === fmt
                         ? 'border-accent bg-accent-soft text-accent'
-                        : 'border-line bg-elevated text-slate-300 hover:border-slate-500'
+                        : 'border-line bg-elevated text-slate-700 hover:border-slate-400 dark:text-slate-300 dark:hover:border-slate-500'
                     }`}
                   >
                     {fmt === 'singbox' ? 'sing-box / awg' : fmt}
@@ -237,7 +237,7 @@ export function ClientExportModal({
 
           {tab === 'singbox' && (
             <div className="space-y-3">
-              <pre className="max-h-96 overflow-auto rounded-xl border border-line bg-canvas p-4 font-mono text-xs text-slate-200">
+              <pre className="max-h-96 overflow-auto rounded-xl border border-line bg-canvas p-4 font-mono text-xs text-slate-800 dark:text-slate-200">
                 {data.singboxJson}
               </pre>
               <div className="flex flex-wrap gap-2">
@@ -265,7 +265,7 @@ export function ClientExportModal({
 
           {tab === 'mihomo' && (
             <div className="space-y-3">
-              <pre className="max-h-96 overflow-auto rounded-xl border border-line bg-canvas p-4 font-mono text-xs text-slate-200">
+              <pre className="max-h-96 overflow-auto rounded-xl border border-line bg-canvas p-4 font-mono text-xs text-slate-800 dark:text-slate-200">
                 {data.mihomoYaml}
               </pre>
               <div className="flex flex-wrap gap-2">
@@ -291,7 +291,7 @@ export function ClientExportModal({
 
           {tab === 'json' && (
             <div className="space-y-3">
-              <pre className="max-h-96 overflow-auto rounded-xl border border-line bg-canvas p-4 font-mono text-xs text-slate-200">
+              <pre className="max-h-96 overflow-auto rounded-xl border border-line bg-canvas p-4 font-mono text-xs text-slate-800 dark:text-slate-200">
                 {jsonText}
               </pre>
               <div className="flex flex-wrap gap-2">
@@ -313,7 +313,7 @@ export function ClientExportModal({
 
           {tab === 'install' && (
             <div className="space-y-4">
-              <p className="text-sm text-slate-400">{t.installCmdHint}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t.installCmdHint}</p>
               <button
                 type="button"
                 disabled={generating}
@@ -329,7 +329,7 @@ export function ClientExportModal({
                   <div>
                     <p className="label">{t.installTab}</p>
                     <div className="flex items-center gap-2">
-                      <code className="flex-1 overflow-x-auto rounded-lg bg-surface px-3 py-2 font-mono text-xs text-emerald-300">
+                      <code className="flex-1 overflow-x-auto rounded-lg bg-surface px-3 py-2 font-mono text-xs text-emerald-700 dark:text-emerald-300">
                         {install.command}
                       </code>
                       <button
@@ -341,7 +341,7 @@ export function ClientExportModal({
                       </button>
                     </div>
                   </div>
-                  <p className="text-xs text-slate-400">{t.localUninstallHint}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{t.localUninstallHint}</p>
                 </div>
               )}
             </div>

@@ -3,6 +3,34 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --color-canvas: 244 246 251;
+    --color-surface: 255 255 255;
+    --color-elevated: 237 241 247;
+    --color-line: 214 221 232;
+    --color-accent: 79 70 229;
+    --color-accent-hover: 67 56 202;
+    --accent-soft: rgba(79, 70, 229, 0.1);
+    --scrollbar-track: #edf1f7;
+    --scrollbar-thumb: #cbd5e1;
+    --scrollbar-thumb-hover: #94a3b8;
+    color-scheme: light;
+  }
+
+  :root.dark {
+    --color-canvas: 11 14 20;
+    --color-surface: 17 22 34;
+    --color-elevated: 23 30 46;
+    --color-line: 35 44 64;
+    --color-accent: 99 102 241;
+    --color-accent-hover: 79 70 229;
+    --accent-soft: rgba(99, 102, 241, 0.14);
+    --scrollbar-track: #0b0e14;
+    --scrollbar-thumb: #232c40;
+    --scrollbar-thumb-hover: #33415c;
+    color-scheme: dark;
+  }
+
   html,
   body,
   #root {
@@ -14,14 +42,14 @@
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #0b0e14;
+    background: var(--scrollbar-track);
   }
   ::-webkit-scrollbar-thumb {
-    background: #232c40;
+    background: var(--scrollbar-thumb);
     border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #33415c;
+    background: var(--scrollbar-thumb-hover);
   }
 }
 
@@ -36,15 +64,15 @@
     @apply btn bg-accent text-white hover:bg-accent-hover;
   }
   .btn-secondary {
-    @apply btn border border-line bg-elevated text-slate-200 hover:border-slate-500 hover:bg-slate-800;
+    @apply btn border border-line bg-elevated text-slate-700 hover:border-slate-400 hover:bg-slate-200 dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-slate-800;
   }
   .btn-danger {
-    @apply btn border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20;
+    @apply btn border border-red-500/30 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:text-red-300;
   }
   .input {
-    @apply w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-slate-100 placeholder-slate-500 transition focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30;
+    @apply w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-slate-900 placeholder-slate-400 transition focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 dark:text-slate-100 dark:placeholder-slate-500;
   }
   .label {
-    @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400;
+    @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400;
   }
 }

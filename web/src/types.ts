@@ -1,4 +1,5 @@
 export type Lang = 'ru' | 'en';
+export type ThemeMode = 'auto' | 'light' | 'dark';
 export type TransportProtocol = 'TCP' | 'UDP';
 export type MultiplexingLevel =
   | 'MULTIPLEXING_OFF'

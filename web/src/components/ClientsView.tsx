@@ -99,7 +99,7 @@ export function ClientsView({ t }: { t: Dict }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold text-white">{t.navClients}</h2>
+        <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t.navClients}</h2>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => void load()} className="btn-secondary">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
@@ -136,7 +136,7 @@ export function ClientsView({ t }: { t: Dict }) {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
           {error}
         </div>
       )}
@@ -148,7 +148,7 @@ export function ClientsView({ t }: { t: Dict }) {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-line bg-elevated/40 text-xs uppercase tracking-wide text-slate-400">
+                <tr className="border-b border-line bg-elevated/40 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   <th className="px-4 py-3">{t.clientName}</th>
                   <th className="px-4 py-3">{t.preset}</th>
                   <th className="px-4 py-3">{t.status}</th>
@@ -170,21 +170,21 @@ export function ClientsView({ t }: { t: Dict }) {
                           <span
                             className={`h-2 w-2 shrink-0 rounded-full ${
                               !c.enabled || c.expired
-                                ? 'bg-slate-600'
+                                ? 'bg-slate-400 dark:bg-slate-600'
                                 : isOnline
-                                  ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
-                                  : 'bg-slate-500'
+                                  ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)] dark:bg-emerald-400 dark:shadow-[0_0_8px_rgba(52,211,153,0.7)]'
+                                  : 'bg-slate-400 dark:bg-slate-500'
                             }`}
                           />
                           <div>
-                            <div className="font-medium text-white">{c.name}</div>
-                            <div className="font-mono text-[11px] text-slate-400">{c.username}</div>
+                            <div className="font-medium text-slate-900 dark:text-white">{c.name}</div>
+                            <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{c.username}</div>
                             {c.notes && <div className="text-[11px] text-slate-500">{c.notes}</div>}
                           </div>
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded bg-elevated px-2 py-0.5 text-xs text-slate-200">
+                        <span className="rounded bg-elevated px-2 py-0.5 text-xs text-slate-700 dark:text-slate-200">
                           {preset?.name ?? `#${c.presetId}`}
                         </span>
                       </td>
@@ -197,7 +197,7 @@ export function ClientsView({ t }: { t: Dict }) {
                             title={c.enabled ? t.enabled : t.disabled}
                             onClick={() => void toggleEnabled(c)}
                             className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-accent/50 ${
-                              c.enabled ? 'bg-emerald-500' : 'bg-slate-700'
+                              c.enabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'
                             }`}
                           >
                             <span
@@ -209,12 +209,12 @@ export function ClientsView({ t }: { t: Dict }) {
                             <span
                               className={`text-xs font-medium ${
                                 c.expired
-                                  ? 'text-amber-300'
+                                  ? 'text-amber-600 dark:text-amber-300'
                                   : !c.enabled
-                                    ? 'text-slate-400'
+                                    ? 'text-slate-500 dark:text-slate-400'
                                     : isOnline
-                                      ? 'text-emerald-300'
-                                      : 'text-slate-300'
+                                      ? 'text-emerald-600 dark:text-emerald-300'
+                                      : 'text-slate-600 dark:text-slate-300'
                               }`}
                             >
                               {c.expired
@@ -234,10 +234,10 @@ export function ClientsView({ t }: { t: Dict }) {
                         </div>
                       </td>
                       <td className="px-4 py-3 font-mono text-xs">
-                        <div className="flex items-center gap-2 text-emerald-300">
+                        <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
                           <span>↓ {formatSpeed(st?.downBps ?? 0)}</span>
                         </div>
-                        <div className="flex items-center gap-2 text-indigo-300">
+                        <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300">
                           <span>↑ {formatSpeed(st?.upBps ?? 0)}</span>
                         </div>
                         <div className="mt-0.5 text-[10px] text-slate-500">
@@ -247,7 +247,7 @@ export function ClientsView({ t }: { t: Dict }) {
                       <td className="px-4 py-3">
                         <TrafficSparkline points={st?.history ?? []} />
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-300">
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                         {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString() : t.noExpiry}
                       </td>
                       <td className="px-4 py-3">
@@ -479,7 +479,7 @@ function ClientFormModal({
           <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         {error && (
-          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
             {error}
           </div>
         )}

@@ -36,7 +36,7 @@ export function LogsView({ t }: { t: Dict }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold text-white">{t.navLogs}</h2>
+        <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t.navLogs}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <select
             className="input w-auto"
@@ -50,7 +50,7 @@ export function LogsView({ t }: { t: Dict }) {
             <option value="Server">Server</option>
             <option value="TLS">TLS</option>
           </select>
-          <label className="flex items-center gap-2 rounded-lg border border-line bg-elevated px-3 py-2 text-xs text-slate-300">
+          <label className="flex items-center gap-2 rounded-lg border border-line bg-elevated px-3 py-2 text-xs text-slate-700 dark:text-slate-300">
             <input
               type="checkbox"
               checked={autoRefresh}
@@ -80,16 +80,16 @@ export function LogsView({ t }: { t: Dict }) {
                 <span
                   className={`shrink-0 w-12 uppercase ${
                     e.level === 'error'
-                      ? 'text-red-400'
+                      ? 'text-red-600 dark:text-red-400'
                       : e.level === 'warn'
-                        ? 'text-amber-300'
-                        : 'text-sky-400'
+                        ? 'text-amber-600 dark:text-amber-300'
+                        : 'text-sky-600 dark:text-sky-400'
                   }`}
                 >
                   {e.level}
                 </span>
-                <span className="shrink-0 text-indigo-300">[{e.source}]</span>
-                <span className="break-all text-slate-200">{e.message}</span>
+                <span className="shrink-0 text-indigo-600 dark:text-indigo-300">[{e.source}]</span>
+                <span className="break-all text-slate-800 dark:text-slate-200">{e.message}</span>
               </div>
             ))}
           </div>

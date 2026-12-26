@@ -76,7 +76,7 @@ export function PresetsView({ t }: { t: Dict }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold text-white">{t.navPresets}</h2>
+        <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t.navPresets}</h2>
         <div className="flex gap-2">
           <button type="button" onClick={() => void load()} className="btn-secondary">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
@@ -89,7 +89,7 @@ export function PresetsView({ t }: { t: Dict }) {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
           {error}
         </div>
       )}
@@ -101,30 +101,30 @@ export function PresetsView({ t }: { t: Dict }) {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-base font-semibold text-white">{p.name}</h3>
+                    <h3 className="text-base font-semibold text-slate-900 dark:text-white">{p.name}</h3>
                     {p.isDefault && (
                       <span className="rounded bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">
                         {t.defaultBadge}
                       </span>
                     )}
                   </div>
-                  {p.description && <p className="mt-0.5 text-xs text-slate-400">{p.description}</p>}
+                  {p.description && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{p.description}</p>}
                 </div>
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                     p.status.state === 'running'
-                      ? 'bg-emerald-500/15 text-emerald-300'
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                       : p.status.state === 'error'
-                        ? 'bg-red-500/15 text-red-300'
-                        : 'bg-slate-700/50 text-slate-300'
+                        ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                        : 'bg-slate-200 text-slate-600 dark:bg-slate-700/50 dark:text-slate-300'
                   }`}
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
                       p.status.state === 'running'
-                        ? 'bg-emerald-400'
+                        ? 'bg-emerald-500 dark:bg-emerald-400'
                         : p.status.state === 'error'
-                          ? 'bg-red-400'
+                          ? 'bg-red-500 dark:bg-red-400'
                           : 'bg-slate-400'
                     }`}
                   />
@@ -140,33 +140,33 @@ export function PresetsView({ t }: { t: Dict }) {
                 {p.portBindings.map((b, idx) => (
                   <span
                     key={idx}
-                    className="rounded-md border border-line bg-canvas px-2 py-0.5 font-mono text-xs text-sky-300"
+                    className="rounded-md border border-line bg-canvas px-2 py-0.5 font-mono text-xs text-sky-700 dark:text-sky-300"
                   >
                     {b.protocol} {b.portRange || b.port}
                   </span>
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-400">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                 <div>
-                  MTU: <span className="font-mono text-slate-200">{p.mtu}</span>
+                  MTU: <span className="font-mono text-slate-800 dark:text-slate-200">{p.mtu}</span>
                 </div>
                 <div>
-                  Users: <span className="font-mono text-slate-200">{p.status.activeUsers}</span>
+                  Users: <span className="font-mono text-slate-800 dark:text-slate-200">{p.status.activeUsers}</span>
                 </div>
                 <div>
-                  MUX: <span className="font-mono text-slate-200">{p.multiplexing.replace('MULTIPLEXING_', '')}</span>
+                  MUX: <span className="font-mono text-slate-800 dark:text-slate-200">{p.multiplexing.replace('MULTIPLEXING_', '')}</span>
                 </div>
                 <div>
                   Handshake:{' '}
-                  <span className="font-mono text-slate-200">
+                  <span className="font-mono text-slate-800 dark:text-slate-200">
                     {p.handshakeMode === 'HANDSHAKE_NO_WAIT' ? '0-RTT' : '1-RTT'}
                   </span>
                 </div>
               </div>
 
               {p.status.lastError && (
-                <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 font-mono text-xs text-red-300">
+                <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 font-mono text-xs text-red-700 dark:text-red-300">
                   {p.status.lastError}
                 </div>
               )}
@@ -533,7 +533,7 @@ function PresetFormModal({
                     ),
                   )
                 }
-                className="rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-slate-300 hover:border-slate-500"
+                className="rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-slate-700 hover:border-slate-400 dark:text-slate-300 dark:hover:border-slate-500"
               >
                 {t.tpTcpFrag}
               </button>
@@ -559,7 +559,7 @@ function PresetFormModal({
                     ),
                   )
                 }
-                className="rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-sky-300 hover:border-sky-500/60"
+                className="rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-sky-700 hover:border-sky-500/60 dark:text-sky-300"
               >
                 {t.tpUdpNonce}
               </button>
@@ -593,7 +593,7 @@ function PresetFormModal({
                     ),
                   )
                 }
-                className="rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-indigo-300 hover:border-indigo-500/60"
+                className="rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-indigo-700 hover:border-indigo-500/60 dark:text-indigo-300"
               >
                 {t.tpHybrid}
               </button>
@@ -601,7 +601,7 @@ function PresetFormModal({
                 <button
                   type="button"
                   onClick={() => setTrafficPatternText('')}
-                  className="rounded border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-300 hover:bg-red-500/20"
+                  className="rounded border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-700 hover:bg-red-500/20 dark:text-red-300"
                 >
                   {t.tpClear}
                 </button>
@@ -618,7 +618,7 @@ function PresetFormModal({
           <p className="mt-1 text-[11px] text-slate-500">{t.tpHint}</p>
         </div>
 
-        <div className="flex flex-wrap gap-5 pt-1 text-sm text-slate-300">
+        <div className="flex flex-wrap gap-5 pt-1 text-sm text-slate-700 dark:text-slate-300">
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
@@ -640,7 +640,7 @@ function PresetFormModal({
         </div>
 
         {error && (
-          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
             {error}
           </div>
         )}
@@ -690,7 +690,7 @@ function DiagnosticsModal({
   return (
     <Modal title={`${t.diagnostics} — ${preset.name}`} onClose={onClose} wide>
       {!data ? (
-        <p className="py-6 text-center text-sm text-slate-400">{t.loading}</p>
+        <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t.loading}</p>
       ) : (
         <div className="space-y-4">
           <DiagBlock title="mita get metrics" text={data.metrics?.rawText} empty={t.noData} />
@@ -716,7 +716,7 @@ function DiagBlock({
   return (
     <div>
       <p className="label">{title}</p>
-      <pre className="max-h-56 overflow-auto rounded-xl border border-line bg-canvas p-3 font-mono text-xs text-slate-200">
+      <pre className="max-h-56 overflow-auto rounded-xl border border-line bg-canvas p-3 font-mono text-xs text-slate-800 dark:text-slate-200">
         {text?.trim() ? text : empty}
       </pre>
     </div>

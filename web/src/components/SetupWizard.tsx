@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import type { Dict } from '../i18n';
-import type { Lang, TlsMode } from '../types';
+import type { Lang, ThemeMode, TlsMode } from '../types';
 import { DeimosLogo } from './DeimosLogo';
+import { ThemeToggle } from './ThemeToggle';
 
 type SetupProtocol = 'TCP' | 'UDP' | 'BOTH';
 
@@ -10,11 +11,21 @@ interface SetupWizardProps {
   t: Dict;
   lang: Lang;
   onChangeLang: (lang: Lang) => void;
+  theme: ThemeMode;
+  onChangeTheme: (theme: ThemeMode) => void;
   defaultHost?: string;
   onDone: () => void;
 }
 
-export function SetupWizard({ t, lang, onChangeLang, defaultHost = '', onDone }: SetupWizardProps) {
+export function SetupWizard({
+  t,
+  lang,
+  onChangeLang,
+  theme,
+  onChangeTheme,
+  defaultHost = '',
+  onDone,
+}: SetupWizardProps) {
   const [step, setStep] = useState<1 | 2>(1);
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
@@ -79,27 +90,28 @@ export function SetupWizard({ t, lang, onChangeLang, defaultHost = '', onDone }:
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-7 shadow-2xl">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <DeimosLogo className="h-10 w-10 shrink-0" />
-            <h1 className="text-lg font-bold text-white">Deimos</h1>
+            <h1 className="text-lg font-bold text-slate-900 dark:text-white">Deimos</h1>
           </div>
           <div className="flex items-center gap-2">
-            <span className="rounded bg-elevated px-2 py-0.5 font-mono text-[11px] text-slate-400">
+            <span className="rounded bg-elevated px-2 py-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
               {step}/2
             </span>
+            <ThemeToggle mode={theme} onChange={onChangeTheme} t={t} />
             <button
               type="button"
               onClick={() => onChangeLang(lang === 'ru' ? 'en' : 'ru')}
-              className="rounded-lg border border-line bg-elevated px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-slate-500"
+              className="rounded-lg border border-line bg-elevated px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-slate-400 dark:text-slate-300 dark:hover:border-slate-500"
             >
               {lang === 'ru' ? 'EN' : 'RU'}
             </button>
           </div>
         </div>
 
-        <h2 className="text-base font-semibold text-white">{step === 1 ? t.setupTitle : t.tlsTitle}</h2>
-        <p className="mt-1 text-sm text-slate-400">{step === 1 ? t.setupSubtitle : t.tlsHint}</p>
+        <h2 className="text-base font-semibold text-slate-900 dark:text-white">{step === 1 ? t.setupTitle : t.tlsTitle}</h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{step === 1 ? t.setupSubtitle : t.tlsHint}</p>
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           {step === 1 ? (
@@ -222,7 +234,7 @@ export function SetupWizard({ t, lang, onChangeLang, defaultHost = '', onDone }:
           )}
 
           {error && (
-            <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
               {error}
             </div>
           )}

@@ -18,18 +18,18 @@ export function Modal({ title, onClose, wide, children }: ModalProps) {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm dark:bg-black/70">
       <div
         className={`max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-line bg-surface shadow-2xl ${
           wide ? 'max-w-3xl' : 'max-w-xl'
         }`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface/95 px-5 py-4 backdrop-blur">
-          <h3 className="text-base font-semibold text-white">{title}</h3>
+          <h3 className="text-base font-semibold text-slate-900 dark:text-white">{title}</h3>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 transition hover:bg-elevated hover:text-white"
+            className="rounded-lg p-1 text-slate-500 transition hover:bg-elevated hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             aria-label="Close"
           >
             <X className="h-5 w-5" />

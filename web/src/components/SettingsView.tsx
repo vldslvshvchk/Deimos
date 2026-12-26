@@ -2,20 +2,25 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Download, Lock, RefreshCw, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { api } from '../api';
 import type { Dict } from '../i18n';
-import type { AuthStatus, Lang, SettingsData, TlsCertInfo, TlsMode, UserQuota } from '../types';
+import type { AuthStatus, Lang, SettingsData, ThemeMode, TlsCertInfo, TlsMode, UserQuota } from '../types';
 import { QrCode } from './QrCode';
+import { ThemeToggle } from './ThemeToggle';
 
 export function SettingsView({
   t,
   lang,
+  theme,
   auth,
   onChangeLang,
+  onChangeTheme,
   onAuthRefresh,
 }: {
   t: Dict;
   lang: Lang;
+  theme: ThemeMode;
   auth: AuthStatus;
   onChangeLang: (lang: Lang) => void;
+  onChangeTheme: (theme: ThemeMode) => void;
   onAuthRefresh: () => void;
 }) {
   const [settings, setSettings] = useState<SettingsData | null>(null);
@@ -258,22 +263,22 @@ export function SettingsView({
 
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-semibold text-white">{t.navSettings}</h2>
+      <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t.navSettings}</h2>
 
       {msg && (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">
+        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-300">
           {msg}
         </div>
       )}
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-700 dark:text-red-300">
           {error}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <form onSubmit={saveGeneral} className="card space-y-4">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
             {t.generalSettings}
           </h3>
           <div>
@@ -310,8 +315,12 @@ export function SettingsView({
               </select>
             </div>
           </div>
+          <div>
+            <label className="label">{t.themeLabel}</label>
+            <ThemeToggle mode={theme} onChange={onChangeTheme} t={t} showLabels fullWidth />
+          </div>
           {settings && (
-            <div className="rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-slate-400">
+            <div className="rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-slate-500 dark:text-slate-400">
               deimos: v{settings.appVersion || '?'} · mita: {settings.mitaVersion || 'not found'} · node:{' '}
               {settings.nodeVersion} · uptime: {settings.uptimeSec}s
             </div>
@@ -322,7 +331,7 @@ export function SettingsView({
         </form>
 
         <div className="card space-y-5">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
             {t.securityTitle}
           </h3>
           <form onSubmit={changePassword} className="space-y-3">
@@ -368,7 +377,7 @@ export function SettingsView({
                   className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${
                     sessionTimeoutMinutes === opt.val
                       ? 'border-accent bg-accent-soft text-accent'
-                      : 'border-line bg-elevated text-slate-300 hover:border-slate-500'
+                      : 'border-line bg-elevated text-slate-700 hover:border-slate-400 dark:text-slate-300 dark:hover:border-slate-500'
                   }`}
                 >
                   {opt.label}
@@ -388,18 +397,18 @@ export function SettingsView({
                 {t.save}
               </button>
             </div>
-            <p className="text-[11px] text-slate-400">{t.sessionTimeoutHint}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">{t.sessionTimeoutHint}</p>
           </form>
 
           <div className="border-t border-line pt-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-white">
+            <div className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-white">
               <ShieldCheck className="h-4 w-4 text-accent" />
               {t.twoFactor}
               <span
                 className={`ml-auto rounded-full px-2 py-0.5 text-xs ${
                   auth.user?.totpEnabled
-                    ? 'bg-emerald-500/15 text-emerald-300'
-                    : 'bg-slate-700/50 text-slate-400'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-slate-200 text-slate-600 dark:bg-slate-700/50 dark:text-slate-400'
                 }`}
               >
                 {auth.user?.totpEnabled ? t.enabled : t.disabled}
@@ -415,9 +424,9 @@ export function SettingsView({
                 <form onSubmit={confirm2fa} className="mt-3 space-y-3">
                   <div className="flex flex-col items-center gap-3 sm:flex-row">
                     <QrCode value={totpSetup.uri} size={140} />
-                    <div className="space-y-2 text-xs text-slate-300">
+                    <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
                       <div>Secret:</div>
-                      <code className="block break-all rounded bg-canvas px-2 py-1 font-mono text-amber-300">
+                      <code className="block break-all rounded bg-canvas px-2 py-1 font-mono text-amber-700 dark:text-amber-300">
                         {totpSetup.secret}
                       </code>
                       <input
@@ -456,18 +465,18 @@ export function SettingsView({
         <form onSubmit={saveTls} className="card space-y-4">
           <div className="flex items-center gap-2">
             <Lock className="h-4 w-4 text-accent" />
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               {t.tlsTitle}
             </h3>
             <span
               className={`ml-auto rounded-full px-2 py-0.5 text-xs ${
                 tlsInfo?.enabled
                   ? tlsInfo.expired
-                    ? 'bg-red-500/15 text-red-300'
+                    ? 'bg-red-500/15 text-red-700 dark:text-red-300'
                     : tlsInfo.expiringSoon
-                      ? 'bg-amber-500/15 text-amber-300'
-                      : 'bg-emerald-500/15 text-emerald-300'
-                  : 'bg-slate-700/50 text-slate-400'
+                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-slate-200 text-slate-600 dark:bg-slate-700/50 dark:text-slate-400'
               }`}
             >
               {tlsInfo?.enabled
@@ -481,15 +490,15 @@ export function SettingsView({
           </div>
 
           {tlsInfo?.enabled && tlsInfo.validTo && (
-            <div className="space-y-1 rounded-xl border border-line bg-canvas p-3 text-xs text-slate-300">
-              <div className="font-semibold text-slate-200">{t.tlsActiveInfo}</div>
-              <div className="truncate font-mono text-slate-400">{tlsInfo.subject}</div>
+            <div className="space-y-1 rounded-xl border border-line bg-canvas p-3 text-xs text-slate-600 dark:text-slate-300">
+              <div className="font-semibold text-slate-800 dark:text-slate-200">{t.tlsActiveInfo}</div>
+              <div className="truncate font-mono text-slate-500 dark:text-slate-400">{tlsInfo.subject}</div>
               <div>
-                {t.tlsIssuer}: <span className="font-mono text-slate-300">{tlsInfo.issuer}</span>
+                {t.tlsIssuer}: <span className="font-mono text-slate-700 dark:text-slate-300">{tlsInfo.issuer}</span>
               </div>
               <div>
                 {t.tlsValidUntil}:{' '}
-                <span className="font-mono text-slate-200">
+                <span className="font-mono text-slate-800 dark:text-slate-200">
                   {new Date(tlsInfo.validTo).toLocaleDateString()} ({tlsInfo.daysRemaining} {t.tlsDaysLeft})
                 </span>
               </div>
@@ -499,7 +508,7 @@ export function SettingsView({
                 </div>
               )}
               {tlsInfo.certPath && (
-                <div className="truncate font-mono text-[11px] text-sky-400">
+                <div className="truncate font-mono text-[11px] text-sky-600 dark:text-sky-400">
                   {tlsInfo.certPath}
                 </div>
               )}
@@ -563,7 +572,7 @@ export function SettingsView({
             </div>
           )}
 
-          <p className="text-xs text-slate-400">{t.tlsHint}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t.tlsHint}</p>
           <button type="submit" className="btn-primary">
             {t.save}
           </button>
@@ -571,7 +580,7 @@ export function SettingsView({
 
         <div className="space-y-6">
           <form onSubmit={saveClientDefaults} className="card space-y-4">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               {t.clientDefaultsTitle}
             </h3>
             <div>
@@ -648,11 +657,11 @@ export function SettingsView({
 
           <div className="card space-y-5">
             <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                 {t.prometheusTitle}
               </h3>
               <div className="mt-3 flex items-center gap-2">
-                <code className="flex-1 truncate rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-slate-200">
+                <code className="flex-1 truncate rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-slate-800 dark:text-slate-200">
                   /metrics?token={settings?.metricsToken || ''}
                 </code>
                 <button
@@ -667,7 +676,7 @@ export function SettingsView({
             </div>
 
             <div className="border-t border-line pt-4">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                 {t.backupTitle}
               </h3>
               <div className="mt-3 flex flex-wrap gap-2">

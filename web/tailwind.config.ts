@@ -1,18 +1,19 @@
 import type { Config } from 'tailwindcss';
 
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        canvas: '#0b0e14',
-        surface: '#111622',
-        elevated: '#171e2e',
-        line: '#232c40',
+        canvas: 'rgb(var(--color-canvas) / <alpha-value>)',
+        surface: 'rgb(var(--color-surface) / <alpha-value>)',
+        elevated: 'rgb(var(--color-elevated) / <alpha-value>)',
+        line: 'rgb(var(--color-line) / <alpha-value>)',
         accent: {
-          DEFAULT: '#6366f1',
-          hover: '#4f46e5',
-          soft: 'rgba(99, 102, 241, 0.14)',
+          DEFAULT: 'rgb(var(--color-accent) / <alpha-value>)',
+          hover: 'rgb(var(--color-accent-hover) / <alpha-value>)',
+          soft: 'var(--accent-soft)',
         },
       },
       fontFamily: {

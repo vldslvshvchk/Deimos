@@ -16,8 +16,10 @@ import { LogsView } from './components/LogsView';
 import { PresetsView } from './components/PresetsView';
 import { SettingsView } from './components/SettingsView';
 import { SetupWizard } from './components/SetupWizard';
+import { ThemeToggle } from './components/ThemeToggle';
 import { getDict } from './i18n';
-import type { AuthStatus, Lang } from './types';
+import { applyTheme, getSavedThemeMode, saveThemeMode } from './theme';
+import type { AuthStatus, Lang, ThemeMode } from './types';
 
 type Page = 'dashboard' | 'clients' | 'presets' | 'logs' | 'settings';
 
@@ -27,6 +29,7 @@ export function App() {
     const saved = localStorage.getItem('deimos_lang');
     return saved === 'en' ? 'en' : 'ru';
   });
+  const [theme, setTheme] = useState<ThemeMode>(() => getSavedThemeMode());
   const [page, setPage] = useState<Page>('dashboard');
 
   const t = getDict(lang);
@@ -35,6 +38,20 @@ export function App() {
     setLang(next);
     localStorage.setItem('deimos_lang', next);
   }
+
+  function changeTheme(next: ThemeMode) {
+    setTheme(next);
+    saveThemeMode(next);
+  }
+
+  useEffect(() => {
+    applyTheme(theme);
+    if (theme !== 'auto') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyTheme('auto');
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [theme]);
 
   async function refreshAuth() {
     try {
@@ -65,7 +82,7 @@ export function App() {
 
   if (!auth) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas text-sm text-slate-400">
+      <div className="flex min-h-screen items-center justify-center bg-canvas text-sm text-slate-500 dark:text-slate-400">
         {t.loading}
       </div>
     );
@@ -77,6 +94,8 @@ export function App() {
         t={t}
         lang={lang}
         onChangeLang={changeLang}
+        theme={theme}
+        onChangeTheme={changeTheme}
         defaultHost={auth.publicHost}
         onDone={() => void refreshAuth()}
       />
@@ -89,6 +108,8 @@ export function App() {
         t={t}
         lang={lang}
         onChangeLang={changeLang}
+        theme={theme}
+        onChangeTheme={changeTheme}
         initialTotpRequired={auth.totpRequired}
         onDone={() => void refreshAuth()}
       />
@@ -109,15 +130,20 @@ export function App() {
         <div className="flex items-center justify-between px-5 py-4">
           <div className="flex items-center gap-2.5">
             <DeimosLogo className="h-9 w-9 shrink-0" />
-            <div className="text-sm font-bold text-white">{auth.panelTitle || 'Deimos'}</div>
+            <div className="text-sm font-bold text-slate-900 dark:text-white">{auth.panelTitle || 'Deimos'}</div>
           </div>
-          <button
-            type="button"
-            onClick={() => changeLang(lang === 'ru' ? 'en' : 'ru')}
-            className="rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-slate-300 hover:border-slate-500"
-          >
-            {lang === 'ru' ? 'EN' : 'RU'}
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="md:hidden">
+              <ThemeToggle mode={theme} onChange={changeTheme} t={t} />
+            </div>
+            <button
+              type="button"
+              onClick={() => changeLang(lang === 'ru' ? 'en' : 'ru')}
+              className="rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-slate-700 hover:border-slate-400 dark:text-slate-300 dark:hover:border-slate-500"
+            >
+              {lang === 'ru' ? 'EN' : 'RU'}
+            </button>
+          </div>
         </div>
 
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-visible md:py-2">
@@ -129,7 +155,7 @@ export function App() {
               className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
                 page === item.id
                   ? 'bg-accent text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-elevated hover:text-white'
+                  : 'text-slate-600 hover:bg-elevated hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
               {item.icon}
@@ -138,11 +164,12 @@ export function App() {
           ))}
         </nav>
 
-        <div className="hidden border-t border-line p-3 md:block">
-          <div className="mb-2 flex items-center justify-between px-2 text-xs text-slate-500">
+        <div className="hidden space-y-2.5 border-t border-line p-3 md:block">
+          <ThemeToggle mode={theme} onChange={changeTheme} t={t} fullWidth />
+          <div className="flex items-center justify-between px-2 text-xs text-slate-500">
             <span className="truncate">{auth.user?.username}</span>
             {auth.version && (
-              <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+              <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:text-slate-400">
                 v{auth.version}
               </span>
             )}
@@ -168,8 +195,10 @@ export function App() {
             <SettingsView
               t={t}
               lang={lang}
+              theme={theme}
               auth={auth}
               onChangeLang={changeLang}
+              onChangeTheme={changeTheme}
               onAuthRefresh={() => void refreshAuth()}
             />
           )}

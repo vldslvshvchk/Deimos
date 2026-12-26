@@ -1,18 +1,29 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import type { Dict } from '../i18n';
-import type { Lang } from '../types';
+import type { Lang, ThemeMode } from '../types';
 import { DeimosLogo } from './DeimosLogo';
+import { ThemeToggle } from './ThemeToggle';
 
 interface LoginViewProps {
   t: Dict;
   lang: Lang;
   onChangeLang: (lang: Lang) => void;
+  theme: ThemeMode;
+  onChangeTheme: (theme: ThemeMode) => void;
   initialTotpRequired: boolean;
   onDone: () => void;
 }
 
-export function LoginView({ t, lang, onChangeLang, initialTotpRequired, onDone }: LoginViewProps) {
+export function LoginView({
+  t,
+  lang,
+  onChangeLang,
+  theme,
+  onChangeTheme,
+  initialTotpRequired,
+  onDone,
+}: LoginViewProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [totpStep, setTotpStep] = useState(initialTotpRequired);
@@ -61,23 +72,26 @@ export function LoginView({ t, lang, onChangeLang, initialTotpRequired, onDone }
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
       <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-7 shadow-2xl">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <DeimosLogo className="h-10 w-10 shrink-0" />
-            <h1 className="text-lg font-bold text-white">Deimos</h1>
+            <h1 className="text-lg font-bold text-slate-900 dark:text-white">Deimos</h1>
           </div>
-          <button
-            type="button"
-            onClick={() => onChangeLang(lang === 'ru' ? 'en' : 'ru')}
-            className="rounded-lg border border-line bg-elevated px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-slate-500"
-          >
-            {lang === 'ru' ? 'EN' : 'RU'}
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle mode={theme} onChange={onChangeTheme} t={t} />
+            <button
+              type="button"
+              onClick={() => onChangeLang(lang === 'ru' ? 'en' : 'ru')}
+              className="rounded-lg border border-line bg-elevated px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-slate-400 dark:text-slate-300 dark:hover:border-slate-500"
+            >
+              {lang === 'ru' ? 'EN' : 'RU'}
+            </button>
+          </div>
         </div>
 
         {!totpStep ? (
           <form onSubmit={submitLogin} className="space-y-4">
-            <h2 className="text-base font-semibold text-white">{t.loginTitle}</h2>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t.loginTitle}</h2>
             <div>
               <label className="label">{t.username}</label>
               <input
@@ -100,7 +114,7 @@ export function LoginView({ t, lang, onChangeLang, initialTotpRequired, onDone }
               />
             </div>
             {error && (
-              <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
                 {error}
               </div>
             )}
@@ -110,8 +124,8 @@ export function LoginView({ t, lang, onChangeLang, initialTotpRequired, onDone }
           </form>
         ) : (
           <form onSubmit={submitTotp} className="space-y-4">
-            <h2 className="text-base font-semibold text-white">{t.totpTitle}</h2>
-            <p className="text-sm text-slate-400">{t.totpPrompt}</p>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t.totpTitle}</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t.totpPrompt}</p>
             <div>
               <input
                 className="input text-center font-mono text-lg tracking-[0.4em]"
@@ -125,7 +139,7 @@ export function LoginView({ t, lang, onChangeLang, initialTotpRequired, onDone }
               />
             </div>
             {error && (
-              <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
                 {error}
               </div>
             )}
