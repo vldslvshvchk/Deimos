@@ -27,6 +27,7 @@ import {
   type SessionInfo,
 } from '../services/auth.js';
 
+import { syncClientApiServer } from '../services/clientApi.js';
 import {
   generateSelfSignedCert,
   importTlsFromPath,
@@ -47,6 +48,8 @@ const setupSchema = z.object({
   portRange: z.string().trim().optional(),
   protocol: z.enum(['TCP', 'UDP', 'BOTH']).optional(),
   accessMode: z.enum(['public', 'local']).optional(),
+  clientApiEnabled: z.boolean().optional(),
+  clientApiPort: z.number().int().min(1).max(65535).optional(),
   tlsMode: z.enum(['off', 'self-signed', 'custom', 'custom-path']).optional(),
   certPem: z.string().optional(),
   keyPem: z.string().optional(),
@@ -68,6 +71,8 @@ authRouter.get('/status', (req, res) => {
       publicHost: settings.publicHost,
       panelPort: env.port,
       accessMode: settings.accessMode,
+      clientApiEnabled: settings.clientApiEnabled,
+      clientApiPort: settings.clientApiPort,
     });
     return;
   }
@@ -84,6 +89,8 @@ authRouter.get('/status', (req, res) => {
       panelTitle: settings.panelTitle,
       panelPort: env.port,
       accessMode: settings.accessMode,
+      clientApiEnabled: settings.clientApiEnabled,
+      clientApiPort: settings.clientApiPort,
     });
     return;
   }
@@ -101,6 +108,8 @@ authRouter.get('/status', (req, res) => {
     panelTitle: settings.panelTitle,
     panelPort: env.port,
     accessMode: settings.accessMode,
+    clientApiEnabled: settings.clientApiEnabled,
+    clientApiPort: settings.clientApiPort,
   });
 });
 
@@ -124,6 +133,8 @@ authRouter.post('/setup', async (req, res) => {
     portRange,
     protocol,
     accessMode,
+    clientApiEnabled,
+    clientApiPort,
     tlsMode,
     certPem,
     keyPem,
@@ -132,11 +143,18 @@ authRouter.post('/setup', async (req, res) => {
   } = parsed.data;
 
   const nextAccessMode: 'public' | 'local' = accessMode === 'local' ? 'local' : 'public';
+  const nextClientApiEnabled = Boolean(clientApiEnabled);
+  const nextClientApiPort = clientApiPort ?? getSettings().clientApiPort;
+  if (nextClientApiEnabled && nextClientApiPort === env.port) {
+    res.status(400).json({ error: 'Client API port cannot be the same as the panel port' });
+    return;
+  }
 
-  // Validate and apply TLS choice before completing setup so errors are surfaced cleanly
+  // Validate and apply TLS choice (in local mode, TLS applies only to the optional Client API port)
+  const tlsApplies = nextAccessMode === 'public' || nextClientApiEnabled;
   let appliedTlsPair = null;
   let nextTlsMode: 'off' | 'self-signed' | 'custom' | 'custom-path' =
-    nextAccessMode === 'local' ? 'off' : tlsMode || 'off';
+    tlsApplies ? tlsMode || 'off' : 'off';
   let nextCertPath = '';
   let nextKeyPath = '';
   try {
@@ -173,11 +191,13 @@ authRouter.post('/setup', async (req, res) => {
     )
     .run(username, hash, now, now);
 
-  updateSettings({
+  const nextSettings = updateSettings({
     ...(publicHost ? { publicHost } : {}),
     ...(panelTitle ? { panelTitle } : {}),
     ...(defaultLang ? { defaultLang } : {}),
     accessMode: nextAccessMode,
+    clientApiEnabled: nextClientApiEnabled,
+    clientApiPort: nextClientApiPort,
     tlsEnabled: nextTlsMode !== 'off',
     tlsMode: nextTlsMode,
     tlsCertPath: nextCertPath,
@@ -186,6 +206,13 @@ authRouter.post('/setup', async (req, res) => {
 
   if (nextAccessMode === 'public' && appliedTlsPair) {
     activePanelServer?.applyTls(appliedTlsPair);
+  }
+
+  try {
+    await syncClientApiServer(nextSettings, appliedTlsPair);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    return;
   }
 
   if (portRange && /^(\d{1,5})(-\d{1,5})?$/.test(portRange)) {
@@ -219,13 +246,17 @@ authRouter.post('/setup', async (req, res) => {
     });
   }
 
-  log.info(`Initial setup completed by admin "${username}" (accessMode=${nextAccessMode}, tls=${nextTlsMode})`);
+  log.info(
+    `Initial setup completed by admin "${username}" (accessMode=${nextAccessMode}, clientApi=${nextClientApiEnabled ? nextClientApiPort : 'off'}, tls=${nextTlsMode})`,
+  );
   res.json({
     ok: true,
     accessMode: nextAccessMode,
     bindHost: nextBindHost,
     panelPort: env.port,
-    tlsEnabled: nextTlsMode !== 'off',
+    clientApiEnabled: nextClientApiEnabled,
+    clientApiPort: nextClientApiPort,
+    tlsEnabled: nextAccessMode === 'public' && nextTlsMode !== 'off',
     recommendedHost,
     user: { username, totpEnabled: false },
   });

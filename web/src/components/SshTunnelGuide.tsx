@@ -5,6 +5,8 @@ import type { Dict } from '../i18n';
 interface SshTunnelGuideProps {
   host?: string;
   port?: number;
+  clientApiEnabled?: boolean;
+  clientApiPort?: number;
   t: Dict;
 }
 
@@ -23,7 +25,13 @@ export function buildSshConfigSnippet(host: string, port: number): string {
   ].join('\n');
 }
 
-export function SshTunnelGuide({ host = '', port, t }: SshTunnelGuideProps) {
+export function SshTunnelGuide({
+  host = '',
+  port,
+  clientApiEnabled = false,
+  clientApiPort,
+  t,
+}: SshTunnelGuideProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const resolvedPort = port && port > 0 ? port : Number(window.location.port) || 9443;
   const fallbackHost =
@@ -38,6 +46,8 @@ export function SshTunnelGuide({ host = '', port, t }: SshTunnelGuideProps) {
   const sshConfig = buildSshConfigSnippet(fallbackHost, resolvedPort);
   const localUrl = `http://127.0.0.1:${resolvedPort}`;
   const ufwCmd = `sudo ufw delete allow ${resolvedPort}/tcp`;
+  const clientUfwCmd =
+    clientApiEnabled && clientApiPort ? `sudo ufw allow ${clientApiPort}/tcp` : null;
 
   async function copy(text: string, key: string) {
     try {
@@ -132,7 +142,26 @@ export function SshTunnelGuide({ host = '', port, t }: SshTunnelGuideProps) {
             {copiedKey === 'ufw' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
           </button>
         </div>
-        <p className="text-[11px] text-amber-700 dark:text-amber-300">{t.sshGuideLimitation}</p>
+        {clientUfwCmd ? (
+          <div className="space-y-1.5 pt-1">
+            <p className="text-[11px] text-emerald-700 dark:text-emerald-300">{t.sshGuideClientApiOk}</p>
+            <div className="flex items-center gap-2">
+              <code className="min-w-0 flex-1 overflow-x-auto rounded border border-line bg-surface px-2.5 py-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+                {clientUfwCmd}
+              </code>
+              <button
+                type="button"
+                onClick={() => void copy(clientUfwCmd, 'cufw')}
+                className="btn-secondary shrink-0 px-2 py-1 text-xs"
+                title={t.copy}
+              >
+                {copiedKey === 'cufw' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-[11px] text-amber-700 dark:text-amber-300">{t.sshGuideLimitation}</p>
+        )}
       </div>
     </div>
   );

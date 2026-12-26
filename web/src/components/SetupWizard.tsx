@@ -37,7 +37,12 @@ export function SetupWizard({
   const [portRange, setPortRange] = useState('2012-2022');
   const [protocol, setProtocol] = useState<SetupProtocol>('BOTH');
 
+  const resolvedPort = panelPort && panelPort > 0 ? panelPort : Number(window.location.port) || 9443;
+  const defaultClientApiPort = resolvedPort < 65535 ? resolvedPort + 1 : resolvedPort - 1;
+
   const [accessMode, setAccessMode] = useState<AccessMode>('public');
+  const [clientApiEnabled, setClientApiEnabled] = useState(false);
+  const [clientApiPort, setClientApiPort] = useState(defaultClientApiPort);
   const [tlsMode, setTlsMode] = useState<TlsMode>('off');
   const [certPem, setCertPem] = useState('');
   const [keyPem, setKeyPem] = useState('');
@@ -47,8 +52,6 @@ export function SetupWizard({
 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-
-  const resolvedPort = panelPort && panelPort > 0 ? panelPort : Number(window.location.port) || 9443;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -77,7 +80,9 @@ export function SetupWizard({
           portRange,
           protocol,
           accessMode,
-          ...(accessMode === 'public'
+          clientApiEnabled,
+          clientApiPort: Number(clientApiPort) || defaultClientApiPort,
+          ...(accessMode === 'public' || clientApiEnabled
             ? {
                 tlsMode,
                 ...(tlsMode === 'custom' ? { certPem, keyPem } : {}),
@@ -155,7 +160,13 @@ export function SetupWizard({
 
         {localDone ? (
           <div className="mt-6 space-y-4">
-            <SshTunnelGuide host={publicHost} port={resolvedPort} t={t} />
+            <SshTunnelGuide
+              host={publicHost}
+              port={resolvedPort}
+              clientApiEnabled={clientApiEnabled}
+              clientApiPort={Number(clientApiPort) || defaultClientApiPort}
+              t={t}
+            />
             <a
               href={`http://127.0.0.1:${resolvedPort}`}
               className="btn-primary w-full py-2.5"
@@ -252,6 +263,7 @@ export function SetupWizard({
                   onClick={() => {
                     setError('');
                     setAccessMode('local');
+                    setClientApiEnabled(true);
                   }}
                   className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition ${
                     accessMode === 'local'
@@ -269,10 +281,59 @@ export function SetupWizard({
                 </button>
               </div>
 
-              {accessMode === 'local' ? (
-                <SshTunnelGuide host={publicHost} port={resolvedPort} t={t} />
-              ) : (
-                <>
+              <div className="space-y-2.5 rounded-xl border border-line bg-canvas p-3">
+                <label className="flex cursor-pointer items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={clientApiEnabled}
+                    onChange={(e) => setClientApiEnabled(e.target.checked)}
+                    className="mt-0.5 rounded border-line bg-surface text-accent focus:ring-accent"
+                  />
+                  <div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                      {t.clientApiTitle}
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{t.clientApiDesc}</p>
+                  </div>
+                </label>
+                {clientApiEnabled && (
+                  <div className="pl-6">
+                    <label className="label">{t.clientApiPortLabel}</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={65535}
+                      className="input font-mono text-xs"
+                      value={clientApiPort}
+                      onChange={(e) => setClientApiPort(Number(e.target.value))}
+                      required
+                    />
+                  </div>
+                )}
+              </div>
+
+              {accessMode === 'local' && (
+                <SshTunnelGuide
+                  host={publicHost}
+                  port={resolvedPort}
+                  clientApiEnabled={clientApiEnabled}
+                  clientApiPort={Number(clientApiPort) || defaultClientApiPort}
+                  t={t}
+                />
+              )}
+
+              {(accessMode === 'public' || clientApiEnabled) && (
+                <div className="space-y-3">
+                  {accessMode === 'local' && (
+                    <div>
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                        {t.clientApiTlsTitle}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        {t.clientApiTlsHint}
+                      </p>
+                    </div>
+                  )}
                   <select
                     className="input"
                     value={tlsMode}
@@ -329,7 +390,7 @@ export function SetupWizard({
                       </div>
                     </div>
                   )}
-                </>
+                </div>
               )}
             </>
           )}

@@ -7,6 +7,7 @@ import { clearLogs, createLogger, getLogs } from '../logger.js';
 import { mitaManager } from '../mita/manager.js';
 import { fetchMitaVersion } from '../mita/stats.js';
 import { capExistingSessionsExpiry, requireAuth } from '../services/auth.js';
+import { applyClientApiTls, syncClientApiServer } from '../services/clientApi.js';
 import { detectPublicIp } from '../services/ip.js';
 import { checkForUpdates } from '../services/updates.js';
 import {
@@ -96,20 +97,17 @@ settingsRouter.get('/check-update', async (req, res) => {
 });
 
 settingsRouter.post('/access-mode', async (req, res) => {
-  const schema = z.discriminatedUnion('accessMode', [
-    z.object({
-      accessMode: z.literal('local'),
-    }),
-    z.object({
-      accessMode: z.literal('public'),
-      tlsMode: z.enum(['off', 'self-signed', 'custom', 'custom-path']).default('off'),
-      commonName: z.string().trim().max(255).optional(),
-      certPem: z.string().optional(),
-      keyPem: z.string().optional(),
-      certPath: z.string().optional(),
-      keyPath: z.string().optional(),
-    }),
-  ]);
+  const schema = z.object({
+    accessMode: z.enum(['public', 'local']),
+    clientApiEnabled: z.boolean().optional(),
+    clientApiPort: z.number().int().min(1).max(65535).optional(),
+    tlsMode: z.enum(['off', 'self-signed', 'custom', 'custom-path']).optional(),
+    commonName: z.string().trim().max(255).optional(),
+    certPem: z.string().optional(),
+    keyPem: z.string().optional(),
+    certPath: z.string().optional(),
+    keyPath: z.string().optional(),
+  });
 
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -118,17 +116,71 @@ settingsRouter.post('/access-mode', async (req, res) => {
   }
 
   try {
-    if (parsed.data.accessMode === 'local') {
+    const prev = getSettings();
+    const nextAccessMode = parsed.data.accessMode;
+    const nextClientApiEnabled = parsed.data.clientApiEnabled ?? prev.clientApiEnabled;
+    const nextClientApiPort = parsed.data.clientApiPort ?? prev.clientApiPort;
+
+    if (nextClientApiEnabled && nextClientApiPort === env.port) {
+      res.status(400).json({ error: 'Client API port cannot be the same as the panel port' });
+      return;
+    }
+
+    const tlsApplies = nextAccessMode === 'public' || nextClientApiEnabled;
+    const nextTlsMode = tlsApplies ? parsed.data.tlsMode ?? 'off' : 'off';
+
+    let appliedPair = null;
+    let nextCertPath = '';
+    let nextKeyPath = '';
+
+    if (nextTlsMode === 'off') {
       await removeTlsFiles();
+    } else if (nextTlsMode === 'self-signed') {
+      const cn = parsed.data.commonName || prev.publicHost || 'deimos.local';
+      appliedPair = await generateSelfSignedCert(cn, prev.publicHost ? [prev.publicHost] : []);
+    } else if (nextTlsMode === 'custom') {
+      if (!parsed.data.certPem || !parsed.data.keyPem) {
+        res.status(400).json({ error: 'Both certificate and private key PEM are required' });
+        return;
+      }
+      appliedPair = await saveCustomTls(parsed.data.certPem, parsed.data.keyPem);
+    } else {
+      if (!parsed.data.certPath || !parsed.data.keyPath) {
+        res.status(400).json({ error: 'Both certificate and private key file paths are required' });
+        return;
+      }
+      appliedPair = await importTlsFromPath(parsed.data.certPath, parsed.data.keyPath);
+      nextCertPath = parsed.data.certPath.trim();
+      nextKeyPath = parsed.data.keyPath.trim();
+    }
+
+    const nextSettings = updateSettings({
+      accessMode: nextAccessMode,
+      clientApiEnabled: nextClientApiEnabled,
+      clientApiPort: nextClientApiPort,
+      tlsEnabled: nextTlsMode !== 'off',
+      tlsMode: nextTlsMode,
+      tlsCertPath: nextCertPath,
+      tlsKeyPath: nextKeyPath,
+    });
+
+    try {
+      await syncClientApiServer(nextSettings, appliedPair);
+    } catch (syncErr) {
       updateSettings({
-        accessMode: 'local',
-        tlsEnabled: false,
-        tlsMode: 'off',
-        tlsCertPath: '',
-        tlsKeyPath: '',
+        accessMode: prev.accessMode,
+        clientApiEnabled: prev.clientApiEnabled,
+        clientApiPort: prev.clientApiPort,
+        tlsEnabled: prev.tlsEnabled,
+        tlsMode: prev.tlsMode,
+        tlsCertPath: prev.tlsCertPath,
+        tlsKeyPath: prev.tlsKeyPath,
       });
-      const tlsInfo = await getActiveTlsInfo();
-      const nextBindHost = '127.0.0.1';
+      throw syncErr;
+    }
+
+    const nextBindHost = nextAccessMode === 'local' ? '127.0.0.1' : env.host;
+    if (nextAccessMode === 'local') {
       res.once('finish', () => {
         setTimeout(() => {
           activePanelServer?.applyTls(null);
@@ -137,82 +189,39 @@ settingsRouter.post('/access-mode', async (req, res) => {
           });
         }, 150);
       });
-      log.info(`Access mode switched to local (SSH tunnel, ${nextBindHost}:${env.port})`);
-      res.json({
-        ok: true,
-        accessMode: 'local',
-        bindHost: nextBindHost,
-        panelPort: env.port,
-        tlsEnabled: false,
-        recommendedHost: null,
-        tlsInfo,
-        settings: getSettings(),
-      });
-      return;
-    }
-
-    // public mode
-    const { tlsMode, commonName, certPem, keyPem, certPath, keyPath } = parsed.data;
-    let appliedPair = null;
-    if (tlsMode === 'off') {
-      await removeTlsFiles();
-      updateSettings({ accessMode: 'public', tlsEnabled: false, tlsMode: 'off', tlsCertPath: '', tlsKeyPath: '' });
-      activePanelServer?.applyTls(null);
-    } else if (tlsMode === 'self-signed') {
-      const settings = getSettings();
-      const cn = commonName || settings.publicHost || 'deimos.local';
-      appliedPair = await generateSelfSignedCert(cn, settings.publicHost ? [settings.publicHost] : []);
-      updateSettings({ accessMode: 'public', tlsEnabled: true, tlsMode: 'self-signed', tlsCertPath: '', tlsKeyPath: '' });
-      activePanelServer?.applyTls(appliedPair);
-    } else if (tlsMode === 'custom') {
-      if (!certPem || !keyPem) {
-        res.status(400).json({ error: 'Both certificate and private key PEM are required' });
-        return;
-      }
-      appliedPair = await saveCustomTls(certPem, keyPem);
-      updateSettings({ accessMode: 'public', tlsEnabled: true, tlsMode: 'custom', tlsCertPath: '', tlsKeyPath: '' });
-      activePanelServer?.applyTls(appliedPair);
     } else {
-      if (!certPath || !keyPath) {
-        res.status(400).json({ error: 'Both certificate and private key file paths are required' });
-        return;
-      }
-      appliedPair = await importTlsFromPath(certPath, keyPath);
-      updateSettings({
-        accessMode: 'public',
-        tlsEnabled: true,
-        tlsMode: 'custom-path',
-        tlsCertPath: certPath.trim(),
-        tlsKeyPath: keyPath.trim(),
-      });
       activePanelServer?.applyTls(appliedPair);
-    }
-
-    const nextBindHost = env.host;
-    if (activePanelServer && activePanelServer.getBindHost() !== nextBindHost) {
-      res.once('finish', () => {
-        setTimeout(() => {
-          activePanelServer?.rebind(env.port, nextBindHost).catch((err) => {
-            log.error(`Failed to rebind panel to ${nextBindHost}:${env.port}: ${err instanceof Error ? err.message : String(err)}`);
-          });
-        }, 150);
-      });
+      if (activePanelServer && activePanelServer.getBindHost() !== nextBindHost) {
+        res.once('finish', () => {
+          setTimeout(() => {
+            activePanelServer?.rebind(env.port, nextBindHost).catch((err) => {
+              log.error(`Failed to rebind panel to ${nextBindHost}:${env.port}: ${err instanceof Error ? err.message : String(err)}`);
+            });
+          }, 150);
+        });
+      }
     }
 
     const tlsInfo = await getActiveTlsInfo();
-    const recommendedHost = appliedPair
-      ? recommendTlsHost(appliedPair.cert, req.headers.host, getSettings().publicHost)
-      : null;
-    log.info(`Access mode switched to public (bind=${nextBindHost}:${env.port}, tls=${tlsMode})`);
+    const recommendedHost =
+      nextAccessMode === 'public' && appliedPair
+        ? recommendTlsHost(appliedPair.cert, req.headers.host, nextSettings.publicHost)
+        : null;
+    log.info(
+      `Access mode updated (accessMode=${nextAccessMode}, bind=${nextBindHost}:${env.port}, clientApi=${nextClientApiEnabled ? nextClientApiPort : 'off'}, tls=${nextTlsMode})`,
+    );
     res.json({
       ok: true,
-      accessMode: 'public',
+      accessMode: nextAccessMode,
       bindHost: nextBindHost,
       panelPort: env.port,
-      tlsEnabled: tlsMode !== 'off',
+      clientApiEnabled: nextClientApiEnabled,
+      clientApiPort: nextClientApiPort,
+      tlsEnabled: nextAccessMode === 'public' && nextTlsMode !== 'off',
+      clientApiTlsEnabled: nextClientApiEnabled && nextTlsMode !== 'off',
       recommendedHost,
       tlsInfo,
-      settings: getSettings(),
+      settings: nextSettings,
     });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
@@ -251,16 +260,19 @@ settingsRouter.post('/tls', async (req, res) => {
       await removeTlsFiles();
       updateSettings({ tlsEnabled: false, tlsMode: 'off', tlsCertPath: '', tlsKeyPath: '' });
       activePanelServer?.applyTls(null);
+      applyClientApiTls(null);
     } else if (parsed.data.mode === 'self-signed') {
       const settings = getSettings();
       const cn = parsed.data.commonName || settings.publicHost || 'deimos.local';
       appliedPair = await generateSelfSignedCert(cn, settings.publicHost ? [settings.publicHost] : []);
       updateSettings({ tlsEnabled: true, tlsMode: 'self-signed', tlsCertPath: '', tlsKeyPath: '' });
-      activePanelServer?.applyTls(appliedPair);
+      if (settings.accessMode !== 'local') activePanelServer?.applyTls(appliedPair);
+      applyClientApiTls(appliedPair);
     } else if (parsed.data.mode === 'custom') {
       appliedPair = await saveCustomTls(parsed.data.certPem, parsed.data.keyPem);
       updateSettings({ tlsEnabled: true, tlsMode: 'custom', tlsCertPath: '', tlsKeyPath: '' });
-      activePanelServer?.applyTls(appliedPair);
+      if (getSettings().accessMode !== 'local') activePanelServer?.applyTls(appliedPair);
+      applyClientApiTls(appliedPair);
     } else {
       appliedPair = await importTlsFromPath(parsed.data.certPath, parsed.data.keyPath);
       updateSettings({
@@ -269,7 +281,8 @@ settingsRouter.post('/tls', async (req, res) => {
         tlsCertPath: parsed.data.certPath,
         tlsKeyPath: parsed.data.keyPath,
       });
-      activePanelServer?.applyTls(appliedPair);
+      if (getSettings().accessMode !== 'local') activePanelServer?.applyTls(appliedPair);
+      applyClientApiTls(appliedPair);
     }
 
     const tlsInfo = await getActiveTlsInfo();

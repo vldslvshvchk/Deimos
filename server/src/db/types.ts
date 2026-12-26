@@ -122,6 +122,8 @@ export interface AppSettings {
   defaultLang: 'ru' | 'en';
   metricsToken: string;
   accessMode: AccessMode;
+  clientApiEnabled: boolean;
+  clientApiPort: number;
   tlsEnabled: boolean;
   tlsMode: 'off' | 'self-signed' | 'custom' | 'custom-path';
   tlsCertPath: string;

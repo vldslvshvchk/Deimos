@@ -126,27 +126,36 @@ export class PanelServer {
     return this.currentHost;
   }
 
+  getBindPort(): number {
+    return this.currentPort;
+  }
+
+  isListening(): boolean {
+    return this.netServer.listening;
+  }
+
   listen(port: number, host: string, cb: () => void): void {
     this.currentPort = port;
     this.currentHost = host;
     this.netServer.listen(port, host, cb);
   }
 
-  async rebind(port: number, host: string): Promise<void> {
-    if (this.currentPort === port && this.currentHost === host && this.netServer.listening) {
-      return;
-    }
+  async stop(): Promise<void> {
+    if (!this.netServer.listening) return;
     await new Promise<void>((resolve) => {
-      if (!this.netServer.listening) {
-        resolve();
-        return;
-      }
       this.netServer.close(() => resolve());
       for (const sock of this.openSockets) {
         sock.destroy();
       }
       this.openSockets.clear();
     });
+  }
+
+  async rebind(port: number, host: string): Promise<void> {
+    if (this.currentPort === port && this.currentHost === host && this.netServer.listening) {
+      return;
+    }
+    await this.stop();
     await new Promise<void>((resolve, reject) => {
       const onError = (err: Error) => {
         this.netServer.off('listening', onListening);

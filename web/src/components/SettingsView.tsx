@@ -48,8 +48,10 @@ export function SettingsView({
   const [totpCode, setTotpCode] = useState('');
   const [disablePass, setDisablePass] = useState('');
 
-  // Access mode & TLS
+  // Access mode, Client API & TLS
   const [accessMode, setAccessMode] = useState<AccessMode>('public');
+  const [clientApiEnabled, setClientApiEnabled] = useState(false);
+  const [clientApiPort, setClientApiPort] = useState(9444);
   const [switchedToLocal, setSwitchedToLocal] = useState(false);
   const [tlsMode, setTlsMode] = useState<TlsMode>('off');
   const [certPem, setCertPem] = useState('');
@@ -68,6 +70,11 @@ export function SettingsView({
       setDefaultQuotas(s.defaultClientQuotas ?? []);
       setSessionTimeoutMinutes(s.sessionTimeoutMinutes ?? 10080);
       setAccessMode(s.accessMode === 'local' ? 'local' : 'public');
+      setClientApiEnabled(Boolean(s.clientApiEnabled));
+      setClientApiPort(
+        s.clientApiPort ??
+          ((s.panelPort ?? 9443) < 65535 ? (s.panelPort ?? 9443) + 1 : (s.panelPort ?? 9443) - 1),
+      );
       setTlsMode(s.tlsMode);
       setCertPath(s.tlsCertPath ?? '');
       setKeyPath(s.tlsKeyPath ?? '');
@@ -228,20 +235,27 @@ export function SettingsView({
     setMsg('');
     setSwitchedToLocal(false);
     try {
-      const payload =
-        accessMode === 'local'
-          ? { accessMode: 'local' }
-          : tlsMode === 'custom'
-            ? { accessMode: 'public', tlsMode: 'custom', certPem, keyPem }
+      const tlsApplies = accessMode === 'public' || clientApiEnabled;
+      const payload = {
+        accessMode,
+        clientApiEnabled,
+        clientApiPort: Number(clientApiPort) || 9444,
+        ...(tlsApplies
+          ? tlsMode === 'custom'
+            ? { tlsMode: 'custom', certPem, keyPem }
             : tlsMode === 'custom-path'
-              ? { accessMode: 'public', tlsMode: 'custom-path', certPath, keyPath }
+              ? { tlsMode: 'custom-path', certPath, keyPath }
               : tlsMode === 'self-signed'
-                ? { accessMode: 'public', tlsMode: 'self-signed', commonName: publicHost || 'deimos.local' }
-                : { accessMode: 'public', tlsMode: 'off' };
+                ? { tlsMode: 'self-signed', commonName: publicHost || 'deimos.local' }
+                : { tlsMode: 'off' }
+          : { tlsMode: 'off' }),
+      };
       const res = await api<{
         ok: boolean;
         accessMode: AccessMode;
         panelPort?: number;
+        clientApiEnabled?: boolean;
+        clientApiPort?: number;
         tlsEnabled: boolean;
         recommendedHost?: string | null;
         tlsInfo: TlsCertInfo;
@@ -259,6 +273,16 @@ export function SettingsView({
         if (!isLocalHost) {
           setSwitchedToLocal(true);
           setMsg(t.sshSetupDoneTitle);
+          setSettings((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  accessMode: 'local',
+                  clientApiEnabled: Boolean(res.clientApiEnabled),
+                  clientApiPort: res.clientApiPort ?? prev.clientApiPort,
+                }
+              : prev,
+          );
           return;
         }
         setMsg(t.sshBadge);
@@ -582,29 +606,36 @@ export function SettingsView({
             <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               {t.accessModeTitle}
             </h3>
-            <span
-              className={`ml-auto rounded-full px-2 py-0.5 text-xs ${
-                settings?.accessMode === 'local'
-                  ? 'bg-accent-soft text-accent'
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              {settings?.clientApiEnabled && settings.clientApiPort && (
+                <span className="rounded-full bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] text-sky-700 dark:text-sky-300">
+                  {t.clientApiBadge}: :{settings.clientApiPort}
+                </span>
+              )}
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs ${
+                  settings?.accessMode === 'local'
+                    ? 'bg-accent-soft text-accent'
+                    : tlsInfo?.enabled
+                      ? tlsInfo.expired
+                        ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                        : tlsInfo.expiringSoon
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-slate-200 text-slate-600 dark:bg-slate-700/50 dark:text-slate-400'
+                }`}
+              >
+                {settings?.accessMode === 'local'
+                  ? t.sshBadge
                   : tlsInfo?.enabled
                     ? tlsInfo.expired
-                      ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                      ? t.tlsExpired
                       : tlsInfo.expiringSoon
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-slate-200 text-slate-600 dark:bg-slate-700/50 dark:text-slate-400'
-              }`}
-            >
-              {settings?.accessMode === 'local'
-                ? t.sshBadge
-                : tlsInfo?.enabled
-                  ? tlsInfo.expired
-                    ? t.tlsExpired
-                    : tlsInfo.expiringSoon
-                      ? t.tlsExpiringSoon
-                      : `HTTPS · ${tlsInfo.mode}`
-                  : 'HTTP'}
-            </span>
+                        ? t.tlsExpiringSoon
+                        : `HTTPS · ${tlsInfo.mode}`
+                    : 'HTTP'}
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -651,6 +682,37 @@ export function SettingsView({
             </button>
           </div>
 
+          <div className="space-y-2.5 rounded-xl border border-line bg-canvas p-3">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={clientApiEnabled}
+                onChange={(e) => setClientApiEnabled(e.target.checked)}
+                className="mt-0.5 rounded border-line bg-surface text-accent focus:ring-accent"
+              />
+              <div>
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                  {t.clientApiTitle}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">{t.clientApiDesc}</p>
+              </div>
+            </label>
+            {clientApiEnabled && (
+              <div className="pl-6">
+                <label className="label">{t.clientApiPortLabel}</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={65535}
+                  className="input font-mono text-xs"
+                  value={clientApiPort}
+                  onChange={(e) => setClientApiPort(Number(e.target.value))}
+                  required
+                />
+              </div>
+            )}
+          </div>
+
           {switchedToLocal && (
             <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
               {t.sshSetupDoneHint}{' '}
@@ -658,10 +720,29 @@ export function SettingsView({
             </div>
           )}
 
-          {accessMode === 'local' ? (
-            <SshTunnelGuide host={publicHost} port={settings?.panelPort ?? auth.panelPort} t={t} />
-          ) : (
-            <>
+          {accessMode === 'local' && (
+            <SshTunnelGuide
+              host={publicHost}
+              port={settings?.panelPort ?? auth.panelPort}
+              clientApiEnabled={clientApiEnabled}
+              clientApiPort={Number(clientApiPort) || undefined}
+              t={t}
+            />
+          )}
+
+          {(accessMode === 'public' || clientApiEnabled) && (
+            <div className="space-y-4">
+              {accessMode === 'local' && (
+                <div>
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                    {t.clientApiTlsTitle}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {t.clientApiTlsHint}
+                  </p>
+                </div>
+              )}
+
               {tlsInfo?.enabled && tlsInfo.validTo && (
                 <div className="space-y-1 rounded-xl border border-line bg-canvas p-3 text-xs text-slate-600 dark:text-slate-300">
                   <div className="font-semibold text-slate-800 dark:text-slate-200">{t.tlsActiveInfo}</div>
@@ -746,7 +827,7 @@ export function SettingsView({
               )}
 
               <p className="text-xs text-slate-500 dark:text-slate-400">{t.tlsHint}</p>
-            </>
+            </div>
           )}
 
           <button type="submit" className="btn-primary">

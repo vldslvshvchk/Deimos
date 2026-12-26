@@ -12,8 +12,8 @@ import {
 import { exportViaMieruCli } from '../mita/exportCli.js';
 import { trafficTracker } from '../mita/trafficTracker.js';
 import { mitaManager } from '../mita/manager.js';
-import { env } from '../env.js';
 import { requireAuth } from '../services/auth.js';
+import { resolvePublicApiBaseUrl } from '../services/clientApi.js';
 import { resolveClientHost } from '../services/ip.js';
 
 export const clientsRouter = Router();
@@ -238,9 +238,8 @@ clientsRouter.get('/:id/export', async (req, res) => {
   const mihomoYaml = buildMihomoYaml(preset, client, host, native.trafficPatternEncoded);
   const singboxOutbounds = buildSingboxOutbounds(preset, client, host, native.trafficPatternEncoded);
 
-  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-  const hostHeader = req.headers.host || `${host}:${env.port}`;
-  const subBase = `${proto}://${hostHeader}/api/sub/${client.subToken}`;
+  const publicBase = resolvePublicApiBaseUrl(req);
+  const subBase = `${publicBase}/api/sub/${client.subToken}`;
 
   res.json({
     host,
@@ -280,10 +279,9 @@ clientsRouter.post('/:id/install-token', (req, res) => {
     )
     .run(token, id, now.toISOString(), expiresAt);
 
-  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-  const hostHeader = req.headers.host || `${resolveClientHost()}:${env.port}`;
-  const url = `${proto}://${hostHeader}/api/install/${token}`;
-  const uninstallUrl = `${proto}://${hostHeader}/api/install/${token}/uninstall`;
+  const publicBase = resolvePublicApiBaseUrl(req);
+  const url = `${publicBase}/api/install/${token}`;
+  const uninstallUrl = `${publicBase}/api/install/${token}/uninstall`;
 
   res.json({
     token,

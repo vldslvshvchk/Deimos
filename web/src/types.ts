@@ -171,6 +171,8 @@ export interface AuthStatus {
   publicHost?: string;
   panelPort?: number;
   accessMode?: AccessMode;
+  clientApiEnabled?: boolean;
+  clientApiPort?: number;
 }
 
 export interface MetricsSummary {
@@ -247,6 +249,8 @@ export interface SettingsData {
   defaultLang: Lang;
   metricsToken: string;
   accessMode: AccessMode;
+  clientApiEnabled?: boolean;
+  clientApiPort?: number;
   panelPort?: number;
   bindHost?: string;
   tlsEnabled: boolean;

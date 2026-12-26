@@ -15,6 +15,7 @@ import { presetsRouter } from './routes/presets.js';
 import { settingsRouter } from './routes/settings.js';
 import { subRouter } from './routes/sub.js';
 import { purgeExpiredSessions } from './services/auth.js';
+import { applyClientApiTls, stopClientApiServer, syncClientApiServer } from './services/clientApi.js';
 import { ensurePublicHost } from './services/ip.js';
 import { PanelServer } from './services/panelServer.js';
 import {
@@ -52,15 +53,18 @@ async function main() {
 
   app.get('/healthz', (_req, res) => {
     const statuses = mitaManager.getAllStatuses();
+    const s = getSettings();
     res.json({
       ok: true,
       version: env.appVersion,
       uptimeSec: Math.floor(process.uptime()),
       tls: activePanelServer?.isTlsEnabled() ?? false,
-      accessMode: getSettings().accessMode,
+      accessMode: s.accessMode,
       bindHost: activePanelServer?.getBindHost() ?? env.host,
+      clientApiEnabled: s.clientApiEnabled,
+      clientApiPort: s.clientApiEnabled ? s.clientApiPort : null,
       presets: statuses.length,
-      runningPresets: statuses.filter((s) => s.state === 'running').length,
+      runningPresets: statuses.filter((st) => st.state === 'running').length,
     });
   });
 
@@ -91,15 +95,16 @@ async function main() {
 
   const settings = getSettings();
   const isLocalMode = settings.accessMode === 'local';
-  let initialTls = null;
-  if (!isLocalMode && settings.tlsEnabled) {
-    initialTls = await loadTlsPair();
-    if (initialTls) {
-      log.info(`HTTPS enabled (mode=${settings.tlsMode})`);
+  let loadedTls = null;
+  if (settings.tlsEnabled) {
+    loadedTls = await loadTlsPair();
+    if (loadedTls) {
+      log.info(`TLS certificate loaded (mode=${settings.tlsMode})`);
     } else {
       log.warn('TLS enabled in settings but certificate files are missing or invalid — serving HTTP');
     }
   }
+  const initialTls = isLocalMode ? null : loadedTls;
 
   const panelServer = new PanelServer(app, initialTls, (certPem, hostHeader) =>
     recommendTlsHost(certPem, hostHeader, getSettings().publicHost),
@@ -112,7 +117,11 @@ async function main() {
       purgeExpiredSessions();
       void mitaManager.reconcile();
       void checkWatchedTlsRenewal().then((pair) => {
-        if (pair) panelServer.applyTls(pair);
+        if (!pair) return;
+        if (getSettings().accessMode !== 'local') {
+          panelServer.applyTls(pair);
+        }
+        applyClientApiTls(pair);
       });
     } catch (err) {
       log.warn(`Scheduler error: ${err instanceof Error ? err.message : String(err)}`);
@@ -123,7 +132,11 @@ async function main() {
   // Check self-signed certificate renewal every 6 hours
   const renewTimer = setInterval(() => {
     void renewExpiringSelfSignedIfNeeded().then((pair) => {
-      if (pair) panelServer.applyTls(pair);
+      if (!pair) return;
+      if (getSettings().accessMode !== 'local') {
+        panelServer.applyTls(pair);
+      }
+      applyClientApiTls(pair);
     });
   }, 6 * 60 * 60 * 1000);
   renewTimer.unref();
@@ -134,12 +147,21 @@ async function main() {
     log.info(`Deimos listening on ${scheme}://${bindHost}:${env.port} (accessMode=${settings.accessMode})`);
   });
 
+  if (settings.clientApiEnabled) {
+    try {
+      await syncClientApiServer(settings, loadedTls);
+    } catch (err) {
+      log.error(`Client API failed to start: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   const shutdown = async (signal: string) => {
     log.info(`Received ${signal}, shutting down gracefully...`);
     clearInterval(housekeepingTimer);
     clearInterval(renewTimer);
     trafficTracker.stop();
     await mitaManager.shutdown();
+    await stopClientApiServer();
     panelServer.close(() => {
       process.exit(0);
     });

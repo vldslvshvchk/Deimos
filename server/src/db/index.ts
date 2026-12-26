@@ -164,6 +164,8 @@ function seedDefaults(database: Database.Database): void {
       defaultLang: 'ru',
       metricsToken: randomToken(24),
       accessMode: 'public',
+      clientApiEnabled: 'false',
+      clientApiPort: String(env.port < 65535 ? env.port + 1 : env.port - 1),
       tlsEnabled: 'false',
       tlsMode: 'off',
     };
@@ -247,12 +249,21 @@ export function getSettings(): AppSettings {
   const rawAccessMode = map.get('accessMode') ?? 'public';
   const accessMode = (rawAccessMode === 'local' ? 'local' : 'public') as AppSettings['accessMode'];
 
+  const defaultClientApiPort = env.port < 65535 ? env.port + 1 : env.port - 1;
+  const rawClientApiPort = Number(map.get('clientApiPort') ?? String(defaultClientApiPort));
+  const clientApiPort =
+    Number.isInteger(rawClientApiPort) && rawClientApiPort >= 1 && rawClientApiPort <= 65535 && rawClientApiPort !== env.port
+      ? rawClientApiPort
+      : defaultClientApiPort;
+
   return {
     publicHost: map.get('publicHost') ?? '',
     panelTitle: map.get('panelTitle') ?? 'Deimos',
     defaultLang: (map.get('defaultLang') === 'en' ? 'en' : 'ru') as 'ru' | 'en',
     metricsToken: map.get('metricsToken') ?? '',
     accessMode,
+    clientApiEnabled: map.get('clientApiEnabled') === 'true',
+    clientApiPort,
     tlsEnabled: map.get('tlsEnabled') === 'true',
     tlsMode,
     tlsCertPath: map.get('tlsCertPath') ?? '',
