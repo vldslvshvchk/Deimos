@@ -46,6 +46,7 @@ const setupSchema = z.object({
   defaultLang: z.enum(['ru', 'en']).optional(),
   portRange: z.string().trim().optional(),
   protocol: z.enum(['TCP', 'UDP', 'BOTH']).optional(),
+  accessMode: z.enum(['public', 'local']).optional(),
   tlsMode: z.enum(['off', 'self-signed', 'custom', 'custom-path']).optional(),
   certPem: z.string().optional(),
   keyPem: z.string().optional(),
@@ -65,6 +66,8 @@ authRouter.get('/status', (req, res) => {
       defaultLang: settings.defaultLang,
       panelTitle: settings.panelTitle,
       publicHost: settings.publicHost,
+      panelPort: env.port,
+      accessMode: settings.accessMode,
     });
     return;
   }
@@ -79,6 +82,8 @@ authRouter.get('/status', (req, res) => {
       version: env.appVersion,
       defaultLang: settings.defaultLang,
       panelTitle: settings.panelTitle,
+      panelPort: env.port,
+      accessMode: settings.accessMode,
     });
     return;
   }
@@ -94,6 +99,8 @@ authRouter.get('/status', (req, res) => {
     },
     defaultLang: settings.defaultLang,
     panelTitle: settings.panelTitle,
+    panelPort: env.port,
+    accessMode: settings.accessMode,
   });
 });
 
@@ -116,6 +123,7 @@ authRouter.post('/setup', async (req, res) => {
     defaultLang,
     portRange,
     protocol,
+    accessMode,
     tlsMode,
     certPem,
     keyPem,
@@ -123,9 +131,12 @@ authRouter.post('/setup', async (req, res) => {
     keyPath,
   } = parsed.data;
 
+  const nextAccessMode: 'public' | 'local' = accessMode === 'local' ? 'local' : 'public';
+
   // Validate and apply TLS choice before completing setup so errors are surfaced cleanly
   let appliedTlsPair = null;
-  let nextTlsMode: 'off' | 'self-signed' | 'custom' | 'custom-path' = tlsMode || 'off';
+  let nextTlsMode: 'off' | 'self-signed' | 'custom' | 'custom-path' =
+    nextAccessMode === 'local' ? 'off' : tlsMode || 'off';
   let nextCertPath = '';
   let nextKeyPath = '';
   try {
@@ -166,13 +177,14 @@ authRouter.post('/setup', async (req, res) => {
     ...(publicHost ? { publicHost } : {}),
     ...(panelTitle ? { panelTitle } : {}),
     ...(defaultLang ? { defaultLang } : {}),
+    accessMode: nextAccessMode,
     tlsEnabled: nextTlsMode !== 'off',
     tlsMode: nextTlsMode,
     tlsCertPath: nextCertPath,
     tlsKeyPath: nextKeyPath,
   });
 
-  if (appliedTlsPair) {
+  if (nextAccessMode === 'public' && appliedTlsPair) {
     activePanelServer?.applyTls(appliedTlsPair);
   }
 
@@ -195,9 +207,24 @@ authRouter.post('/setup', async (req, res) => {
   const recommendedHost = appliedTlsPair
     ? recommendTlsHost(appliedTlsPair.cert, req.headers.host, publicHost || getSettings().publicHost)
     : null;
-  log.info(`Initial setup completed by admin "${username}" (tls=${nextTlsMode})`);
+  const nextBindHost = nextAccessMode === 'local' ? '127.0.0.1' : env.host;
+  if (nextAccessMode === 'local') {
+    res.once('finish', () => {
+      setTimeout(() => {
+        activePanelServer?.applyTls(null);
+        activePanelServer?.rebind(env.port, nextBindHost).catch((err) => {
+          log.error(`Failed to rebind panel to ${nextBindHost}:${env.port}: ${err instanceof Error ? err.message : String(err)}`);
+        });
+      }, 150);
+    });
+  }
+
+  log.info(`Initial setup completed by admin "${username}" (accessMode=${nextAccessMode}, tls=${nextTlsMode})`);
   res.json({
     ok: true,
+    accessMode: nextAccessMode,
+    bindHost: nextBindHost,
+    panelPort: env.port,
     tlsEnabled: nextTlsMode !== 'off',
     recommendedHost,
     user: { username, totpEnabled: false },

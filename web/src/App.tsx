@@ -133,6 +133,7 @@ export function App() {
         theme={theme}
         onChangeTheme={changeTheme}
         defaultHost={auth.publicHost}
+        panelPort={auth.panelPort}
         onDone={() => void refreshAuth()}
       />
     );

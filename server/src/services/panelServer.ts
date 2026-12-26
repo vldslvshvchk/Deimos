@@ -22,6 +22,9 @@ export class PanelServer {
   private tlsEnabled = false;
   private certPem: Buffer | null = null;
   private readonly resolveRedirectHost?: (certPem: Buffer, currentHostHeader: string | undefined) => string | null;
+  private readonly openSockets = new Set<Socket>();
+  private currentHost = '0.0.0.0';
+  private currentPort = 0;
   readonly netServer: net.Server;
 
   constructor(
@@ -60,7 +63,13 @@ export class PanelServer {
       this.tlsEnabled = true;
     }
 
-    this.netServer = net.createServer((socket: Socket) => this.routeSocket(socket));
+    this.netServer = net.createServer((socket: Socket) => {
+      this.openSockets.add(socket);
+      socket.once('close', () => {
+        this.openSockets.delete(socket);
+      });
+      this.routeSocket(socket);
+    });
   }
 
   private routeSocket(socket: Socket): void {
@@ -113,11 +122,55 @@ export class PanelServer {
     return this.tlsEnabled;
   }
 
+  getBindHost(): string {
+    return this.currentHost;
+  }
+
   listen(port: number, host: string, cb: () => void): void {
+    this.currentPort = port;
+    this.currentHost = host;
     this.netServer.listen(port, host, cb);
   }
 
+  async rebind(port: number, host: string): Promise<void> {
+    if (this.currentPort === port && this.currentHost === host && this.netServer.listening) {
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      if (!this.netServer.listening) {
+        resolve();
+        return;
+      }
+      this.netServer.close(() => resolve());
+      for (const sock of this.openSockets) {
+        sock.destroy();
+      }
+      this.openSockets.clear();
+    });
+    await new Promise<void>((resolve, reject) => {
+      const onError = (err: Error) => {
+        this.netServer.off('listening', onListening);
+        reject(err);
+      };
+      const onListening = () => {
+        this.netServer.off('error', onError);
+        this.currentPort = port;
+        this.currentHost = host;
+        const scheme = this.tlsEnabled ? 'https' : 'http';
+        log.info(`Deimos rebound to ${scheme}://${host}:${port}`);
+        resolve();
+      };
+      this.netServer.once('error', onError);
+      this.netServer.once('listening', onListening);
+      this.netServer.listen(port, host);
+    });
+  }
+
   close(cb: () => void): void {
+    for (const sock of this.openSockets) {
+      sock.destroy();
+    }
+    this.openSockets.clear();
     this.netServer.close(cb);
   }
 }

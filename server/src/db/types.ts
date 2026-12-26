@@ -114,11 +114,14 @@ export interface AdminUser {
   updatedAt: string;
 }
 
+export type AccessMode = 'public' | 'local';
+
 export interface AppSettings {
   publicHost: string;
   panelTitle: string;
   defaultLang: 'ru' | 'en';
   metricsToken: string;
+  accessMode: AccessMode;
   tlsEnabled: boolean;
   tlsMode: 'off' | 'self-signed' | 'custom' | 'custom-path';
   tlsCertPath: string;

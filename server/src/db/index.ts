@@ -163,6 +163,7 @@ function seedDefaults(database: Database.Database): void {
       panelTitle: 'Deimos',
       defaultLang: 'ru',
       metricsToken: randomToken(24),
+      accessMode: 'public',
       tlsEnabled: 'false',
       tlsMode: 'off',
     };
@@ -243,11 +244,15 @@ export function getSettings(): AppSettings {
   const sessionTimeoutMinutes =
     Number.isFinite(rawTimeout) && rawTimeout >= 5 && rawTimeout <= 43200 ? Math.round(rawTimeout) : 10080;
 
+  const rawAccessMode = map.get('accessMode') ?? 'public';
+  const accessMode = (rawAccessMode === 'local' ? 'local' : 'public') as AppSettings['accessMode'];
+
   return {
     publicHost: map.get('publicHost') ?? '',
     panelTitle: map.get('panelTitle') ?? 'Deimos',
     defaultLang: (map.get('defaultLang') === 'en' ? 'en' : 'ru') as 'ru' | 'en',
     metricsToken: map.get('metricsToken') ?? '',
+    accessMode,
     tlsEnabled: map.get('tlsEnabled') === 'true',
     tlsMode,
     tlsCertPath: map.get('tlsCertPath') ?? '',

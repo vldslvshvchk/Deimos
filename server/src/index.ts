@@ -57,6 +57,8 @@ async function main() {
       version: env.appVersion,
       uptimeSec: Math.floor(process.uptime()),
       tls: activePanelServer?.isTlsEnabled() ?? false,
+      accessMode: getSettings().accessMode,
+      bindHost: activePanelServer?.getBindHost() ?? env.host,
       presets: statuses.length,
       runningPresets: statuses.filter((s) => s.state === 'running').length,
     });
@@ -88,8 +90,9 @@ async function main() {
   });
 
   const settings = getSettings();
+  const isLocalMode = settings.accessMode === 'local';
   let initialTls = null;
-  if (settings.tlsEnabled) {
+  if (!isLocalMode && settings.tlsEnabled) {
     initialTls = await loadTlsPair();
     if (initialTls) {
       log.info(`HTTPS enabled (mode=${settings.tlsMode})`);
@@ -125,9 +128,10 @@ async function main() {
   }, 6 * 60 * 60 * 1000);
   renewTimer.unref();
 
-  panelServer.listen(env.port, env.host, () => {
+  const bindHost = isLocalMode ? '127.0.0.1' : env.host;
+  panelServer.listen(env.port, bindHost, () => {
     const scheme = panelServer.isTlsEnabled() ? 'https' : 'http';
-    log.info(`Deimos listening on ${scheme}://${env.host}:${env.port}`);
+    log.info(`Deimos listening on ${scheme}://${bindHost}:${env.port} (accessMode=${settings.accessMode})`);
   });
 
   const shutdown = async (signal: string) => {

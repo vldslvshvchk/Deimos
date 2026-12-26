@@ -1,5 +1,6 @@
 export type Lang = 'ru' | 'en';
 export type ThemeMode = 'auto' | 'light' | 'dark';
+export type AccessMode = 'public' | 'local';
 export type TransportProtocol = 'TCP' | 'UDP';
 export type MultiplexingLevel =
   | 'MULTIPLEXING_OFF'
@@ -168,6 +169,8 @@ export interface AuthStatus {
   defaultLang: Lang;
   panelTitle: string;
   publicHost?: string;
+  panelPort?: number;
+  accessMode?: AccessMode;
 }
 
 export interface MetricsSummary {
@@ -243,6 +246,9 @@ export interface SettingsData {
   panelTitle: string;
   defaultLang: Lang;
   metricsToken: string;
+  accessMode: AccessMode;
+  panelPort?: number;
+  bindHost?: string;
   tlsEnabled: boolean;
   tlsMode: TlsMode;
   tlsCertPath: string;
