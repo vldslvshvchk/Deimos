@@ -5,12 +5,12 @@ import {
   LogOut,
   ScrollText,
   Settings,
-  Shield,
   Users,
 } from 'lucide-react';
 import { api } from './api';
 import { ClientsView } from './components/ClientsView';
 import { DashboardView } from './components/DashboardView';
+import { DeimosLogo } from './components/DeimosLogo';
 import { LoginView } from './components/LoginView';
 import { LogsView } from './components/LogsView';
 import { PresetsView } from './components/PresetsView';
@@ -108,13 +108,8 @@ export function App() {
       <aside className="flex w-full shrink-0 flex-col border-b border-line bg-surface md:w-60 md:border-b-0 md:border-r">
         <div className="flex items-center justify-between px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
-              <Shield className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-sm font-bold text-white">{auth.panelTitle || 'Deimos'}</div>
-              <div className="text-[11px] text-slate-400">Mieru Panel</div>
-            </div>
+            <DeimosLogo className="h-9 w-9 shrink-0" />
+            <div className="text-sm font-bold text-white">{auth.panelTitle || 'Deimos'}</div>
           </div>
           <button
             type="button"

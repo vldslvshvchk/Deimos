@@ -341,21 +341,7 @@ export function ClientExportModal({
                       </button>
                     </div>
                   </div>
-                  <div>
-                    <p className="label">{t.uninstallCmd}</p>
-                    <div className="flex items-center gap-2">
-                      <code className="flex-1 overflow-x-auto rounded-lg bg-surface px-3 py-2 font-mono text-xs text-slate-300">
-                        {install.uninstallCommand}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => void copy(install.uninstallCommand, 'uninst')}
-                        className="btn-secondary shrink-0"
-                      >
-                        {copiedKey === 'uninst' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </div>
+                  <p className="text-xs text-slate-400">{t.localUninstallHint}</p>
                 </div>
               )}
             </div>

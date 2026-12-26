@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Lock, ShieldCheck } from 'lucide-react';
 import { api } from '../api';
 import type { Dict } from '../i18n';
 import type { Lang, TlsMode } from '../types';
+import { DeimosLogo } from './DeimosLogo';
 
 type SetupProtocol = 'TCP' | 'UDP' | 'BOTH';
 
@@ -81,13 +81,8 @@ export function SetupWizard({ t, lang, onChangeLang, defaultHost = '', onDone }:
       <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-7 shadow-2xl">
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
-              {step === 1 ? <ShieldCheck className="h-6 w-6" /> : <Lock className="h-5 w-5" />}
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-white">Deimos</h1>
-              <p className="text-xs text-slate-400">{t.brandSub}</p>
-            </div>
+            <DeimosLogo className="h-10 w-10 shrink-0" />
+            <h1 className="text-lg font-bold text-white">Deimos</h1>
           </div>
           <div className="flex items-center gap-2">
             <span className="rounded bg-elevated px-2 py-0.5 font-mono text-[11px] text-slate-400">
