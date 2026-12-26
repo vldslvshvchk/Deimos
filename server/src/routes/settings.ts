@@ -8,6 +8,7 @@ import { mitaManager } from '../mita/manager.js';
 import { fetchMitaVersion } from '../mita/stats.js';
 import { capExistingSessionsExpiry, requireAuth } from '../services/auth.js';
 import { detectPublicIp } from '../services/ip.js';
+import { checkForUpdates } from '../services/updates.js';
 import {
   generateSelfSignedCert,
   getActiveTlsInfo,
@@ -84,6 +85,11 @@ settingsRouter.post('/detect-ip', async (_req, res) => {
   }
   const updated = updateSettings({ publicHost: ip });
   res.json({ ip, settings: updated });
+});
+
+settingsRouter.get('/check-update', async (req, res) => {
+  const force = req.query.force === '1' || req.query.force === 'true';
+  res.json(await checkForUpdates(force));
 });
 
 settingsRouter.get('/tls', async (_req, res) => {

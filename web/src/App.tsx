@@ -17,11 +17,13 @@ import { PresetsView } from './components/PresetsView';
 import { SettingsView } from './components/SettingsView';
 import { SetupWizard } from './components/SetupWizard';
 import { ThemeToggle } from './components/ThemeToggle';
+import { UpdateBanner } from './components/UpdateBanner';
 import { getDict } from './i18n';
 import { applyTheme, getSavedThemeMode, saveThemeMode } from './theme';
-import type { AuthStatus, Lang, ThemeMode } from './types';
+import type { AuthStatus, Lang, ThemeMode, UpdateCheckResult } from './types';
 
 type Page = 'dashboard' | 'clients' | 'presets' | 'logs' | 'settings';
+const DISMISSED_UPDATE_KEY = 'deimos_dismissed_update';
 
 export function App() {
   const [auth, setAuth] = useState<AuthStatus | null>(null);
@@ -31,6 +33,14 @@ export function App() {
   });
   const [theme, setTheme] = useState<ThemeMode>(() => getSavedThemeMode());
   const [page, setPage] = useState<Page>('dashboard');
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [dismissedVersion, setDismissedVersion] = useState<string>(() => {
+    try {
+      return localStorage.getItem(DISMISSED_UPDATE_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
 
   const t = getDict(lang);
 
@@ -74,6 +84,32 @@ export function App() {
   useEffect(() => {
     void refreshAuth();
   }, []);
+
+  useEffect(() => {
+    if (!auth?.authenticated) {
+      setUpdateInfo(null);
+      return;
+    }
+    let active = true;
+    api<UpdateCheckResult>('/api/settings/check-update')
+      .then((res) => {
+        if (active) setUpdateInfo(res);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [auth?.authenticated]);
+
+  function dismissUpdate() {
+    if (!updateInfo?.latestVersion) return;
+    setDismissedVersion(updateInfo.latestVersion);
+    try {
+      localStorage.setItem(DISMISSED_UPDATE_KEY, updateInfo.latestVersion);
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   async function logout() {
     await api('/api/auth/logout', { method: 'POST' });
@@ -187,6 +223,11 @@ export function App() {
 
       <main className="flex-1 p-5 md:p-8">
         <div className="mx-auto max-w-6xl">
+          {updateInfo?.updateAvailable &&
+            updateInfo.latestVersion &&
+            updateInfo.latestVersion !== dismissedVersion && (
+              <UpdateBanner update={updateInfo} t={t} onDismiss={dismissUpdate} />
+            )}
           {page === 'dashboard' && <DashboardView t={t} />}
           {page === 'clients' && <ClientsView t={t} />}
           {page === 'presets' && <PresetsView t={t} />}

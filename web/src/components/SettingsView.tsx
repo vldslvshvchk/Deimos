@@ -1,8 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Download, Lock, RefreshCw, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Lock, RefreshCw, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { api } from '../api';
 import type { Dict } from '../i18n';
-import type { AuthStatus, Lang, SettingsData, ThemeMode, TlsCertInfo, TlsMode, UserQuota } from '../types';
+import type { AuthStatus, Lang, SettingsData, ThemeMode, TlsCertInfo, TlsMode, UpdateCheckResult, UserQuota } from '../types';
 import { QrCode } from './QrCode';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -32,6 +32,11 @@ export function SettingsView({
   const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState(10080);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+
+  // Update check
+  const [updateCheck, setUpdateCheck] = useState<UpdateCheckResult | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [copiedUpdate, setCopiedUpdate] = useState(false);
 
   // Password form
   const [curPass, setCurPass] = useState('');
@@ -105,6 +110,32 @@ export function SettingsView({
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error');
+    }
+  }
+
+  async function checkUpdatesNow() {
+    setCheckingUpdate(true);
+    setError('');
+    try {
+      const res = await api<UpdateCheckResult>('/api/settings/check-update?force=1');
+      setUpdateCheck(res);
+      if (res.error) {
+        setError(res.error);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }
+
+  async function copyUpdateCommand(cmd: string) {
+    try {
+      await navigator.clipboard.writeText(cmd);
+      setCopiedUpdate(true);
+      setTimeout(() => setCopiedUpdate(false), 1800);
+    } catch {
+      // ignore
     }
   }
 
@@ -320,9 +351,59 @@ export function SettingsView({
             <ThemeToggle mode={theme} onChange={onChangeTheme} t={t} showLabels fullWidth />
           </div>
           {settings && (
-            <div className="rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-slate-500 dark:text-slate-400">
-              deimos: v{settings.appVersion || '?'} · mita: {settings.mitaVersion || 'not found'} · node:{' '}
-              {settings.nodeVersion} · uptime: {settings.uptimeSec}s
+            <div className="space-y-2.5 rounded-lg border border-line bg-canvas px-3 py-2.5">
+              <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                deimos: v{settings.appVersion || '?'} · mita: {settings.mitaVersion || 'not found'} · node:{' '}
+                {settings.nodeVersion} · uptime: {settings.uptimeSec}s
+              </div>
+              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
+                <button
+                  type="button"
+                  disabled={checkingUpdate}
+                  onClick={() => void checkUpdatesNow()}
+                  className="btn-secondary px-2.5 py-1 text-xs"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                  {checkingUpdate ? t.updateChecking : t.updateCheckBtn}
+                </button>
+                {updateCheck && !updateCheck.error && !updateCheck.updateAvailable && (
+                  <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    {t.updateUpToDate} (v{updateCheck.currentVersion})
+                  </span>
+                )}
+              </div>
+              {updateCheck?.updateAvailable && updateCheck.latestVersion && (
+                <div className="space-y-2 rounded-lg border border-accent/35 bg-accent-soft p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-slate-900 dark:text-white">
+                      {t.updateAvailableTitle}: v{updateCheck.latestVersion}
+                    </span>
+                    {updateCheck.releaseUrl && (
+                      <a
+                        href={updateCheck.releaseUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        {t.updateReleaseNotes}
+                      </a>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <code className="min-w-0 flex-1 overflow-x-auto rounded bg-surface px-2 py-1 font-mono text-[11px] text-slate-800 dark:text-slate-200">
+                      {updateCheck.updateCommand}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void copyUpdateCommand(updateCheck.updateCommand)}
+                      className="btn-secondary shrink-0 px-2 py-1 text-xs"
+                    >
+                      {copiedUpdate ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
           <button type="submit" className="btn-primary">

@@ -9,10 +9,10 @@ set -euo pipefail
 #   PORT=8443 DEIMOS_HOST=proxy.example.com curl -fsSL https://raw.githubusercontent.com/vldslvshvchk/Deimos/main/deploy.sh | sudo -E bash
 
 INSTALL_DIR="${DEIMOS_DIR:-/opt/deimos}"
-IMAGE="${DEIMOS_IMAGE:-ghcr.io/vldslvshvchk/deimos:latest}"
+USER_IMAGE="${DEIMOS_IMAGE:-}"
 DEIMOS_HOST="${DEIMOS_HOST:-}"
 USER_PORT="${PORT:-}"
-MIERU_VERSION="${MIERU_VERSION:-3.41.0}"
+USER_MIERU_VERSION="${MIERU_VERSION:-}"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "[Deimos] Please run as root (sudo)." >&2
@@ -58,13 +58,35 @@ fi
 
 mkdir -p "$INSTALL_DIR"
 
-# Preserve existing .env on re-run / upgrade
+# Preserve existing .env values on re-run / upgrade
+EXTRA_ENV=""
 if [ -f "$INSTALL_DIR/.env" ]; then
   EXISTING_PORT="$(grep -E '^PORT=' "$INSTALL_DIR/.env" | tail -n1 | cut -d= -f2- || true)"
   EXISTING_HOST="$(grep -E '^DEIMOS_HOST=' "$INSTALL_DIR/.env" | tail -n1 | cut -d= -f2- || true)"
+  EXISTING_IMAGE="$(grep -E '^DEIMOS_IMAGE=' "$INSTALL_DIR/.env" | tail -n1 | cut -d= -f2- || true)"
+  EXISTING_MIERU="$(grep -E '^MIERU_VERSION=' "$INSTALL_DIR/.env" | tail -n1 | cut -d= -f2- || true)"
+  EXTRA_ENV="$(grep -Ev '^(HOST|PORT|DEIMOS_HOST|DEIMOS_IMAGE|MIERU_VERSION|TRUST_PROXY)=' "$INSTALL_DIR/.env" || true)"
 else
   EXISTING_PORT=""
   EXISTING_HOST=""
+  EXISTING_IMAGE=""
+  EXISTING_MIERU=""
+fi
+
+if [ -n "$USER_IMAGE" ]; then
+  IMAGE="$USER_IMAGE"
+elif [ -n "$EXISTING_IMAGE" ]; then
+  IMAGE="$EXISTING_IMAGE"
+else
+  IMAGE="ghcr.io/vldslvshvchk/deimos:latest"
+fi
+
+if [ -n "$USER_MIERU_VERSION" ]; then
+  MIERU_VERSION="$USER_MIERU_VERSION"
+elif [ -n "$EXISTING_MIERU" ]; then
+  MIERU_VERSION="$EXISTING_MIERU"
+else
+  MIERU_VERSION="3.41.0"
 fi
 
 if [ -n "$USER_PORT" ]; then
@@ -91,6 +113,9 @@ DEIMOS_IMAGE=${IMAGE}
 MIERU_VERSION=${MIERU_VERSION}
 TRUST_PROXY=true
 EOF
+if [ -n "$EXTRA_ENV" ]; then
+  printf '%s\n' "$EXTRA_ENV" >> "$INSTALL_DIR/.env"
+fi
 
 cat > "$INSTALL_DIR/docker-compose.yml" <<'EOF'
 services:

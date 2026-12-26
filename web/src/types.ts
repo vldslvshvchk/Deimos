@@ -255,3 +255,15 @@ export interface SettingsData {
   nodeVersion: string;
   uptimeSec: number;
 }
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string | null;
+  updateAvailable: boolean;
+  releaseUrl: string | null;
+  releaseName: string | null;
+  publishedAt: string | null;
+  updateCommand: string;
+  checkedAt: string;
+  error?: string;
+}
