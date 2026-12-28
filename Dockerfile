@@ -3,7 +3,7 @@
 ARG MIERU_VERSION=3.41.0
 
 # 1) Build Web UI
-FROM node:22-bookworm-slim AS web-build
+FROM node:26-bookworm-slim AS web-build
 WORKDIR /build/web
 COPY web/package.json ./
 RUN npm install
@@ -11,7 +11,7 @@ COPY web/ ./
 RUN npm run build
 
 # 2) Build Server
-FROM node:22-bookworm-slim AS server-build
+FROM node:26-bookworm-slim AS server-build
 WORKDIR /build/server
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 COPY server/package.json ./
@@ -48,7 +48,7 @@ RUN set -eu; \
     done
 
 # 4) Runtime image
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 ARG MIERU_VERSION
 WORKDIR /app
 
